@@ -282,4 +282,4 @@ Nboard sends requests to `<base URL>/chat/completions`.
 
 Licensed under **AGPL-3.0** — see [`LICENSE`](LICENSE).
 
-Free for personal use. For commercial licensing inquiries, contact: `mathieu.davinha83@gmail.com`.
+Free for personal use. For commercial licensing inquiries, contact: `dotslimy@proton.me`.
