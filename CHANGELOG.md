@@ -22,7 +22,9 @@ All notable changes to this project are documented in this file.
 ### Keyboard and clipboard
 - Keep the same overall keyboard height during clipboard, emoji, search, number and AI mode changes. The clipboard now scrolls.
 - Browse emoji in a scrolling grid with recents first. Search by French or English name, offline and with or without accents.
-- Add GIF and sticker tabs beside the emoji tab, with trending items and search from KLIPY. They need a free KLIPY key, and are hidden in private and password fields.
+- Send 609 animated emoji from Google as stickers, with no key. Search them offline in French or English.
+- Browse and search GIFs and more stickers from KLIPY with a free key. The GIF and sticker tabs are hidden in private and password fields.
+- Show the keyboard's messages inside the keyboard. Android 13 and later hid them when notifications were off.
 - Fix emoji search, which hid the keys and could type into the app instead of the search box.
 - Preview and paste up to four recent images in compatible editors. Sensitive clips are excluded.
 - Show inline password-manager suggestions on Android 11+ and exclude password fields from word learning.

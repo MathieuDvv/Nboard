@@ -289,30 +289,68 @@
                 android:verticalSpacing="4dp"
                 android:stretchMode="columnWidth" />
 
-            <FrameLayout
+            <LinearLayout
                 android:id="@+id/mediaPanel"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_marginTop="4dp"
                 android:layout_weight="1"
+                android:orientation="vertical"
                 android:visibility="gone">
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/mediaGrid"
+                <LinearLayout
+                    android:id="@+id/stickerSources"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
+                    android:layout_height="34dp"
+                    android:layout_marginBottom="3dp"
+                    android:orientation="horizontal"
+                    android:padding="3dp">
 
-                <TextView
-                    android:id="@+id/mediaStatus"
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="@font/inter_variable"
+                        android:gravity="center"
+                        android:text="Animated emoji"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="@font/inter_variable"
+                        android:gravity="center"
+                        android:text="KLIPY"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:fontFamily="@font/inter_variable"
-                    android:gravity="center"
-                    android:lineSpacingExtra="3sp"
-                    android:padding="16dp"
-                    android:textSize="14sp"
-                    android:visibility="gone" />
-            </FrameLayout>
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/mediaGrid"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+
+                    <TextView
+                        android:id="@+id/mediaStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:fontFamily="@font/inter_variable"
+                        android:gravity="center"
+                        android:lineSpacingExtra="3sp"
+                        android:padding="16dp"
+                        android:textSize="14sp"
+                        android:visibility="gone" />
+                </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout

@@ -59,9 +59,10 @@ Tap an image in the clipboard to paste it into an editor that accepts images. Th
 <p align="center">
   <img src="docs/promo/emoji.png" width="32%" alt="Emoji grid with the emoji, GIF and sticker switch">
   <img src="docs/promo/emoji-search.png" width="32%" alt="Party emoji found by typing fete">
+  <img src="docs/promo/stickers.png" width="32%" alt="Animated emoji stickers, with KLIPY as a second source">
 </p>
 
-Scroll the grid or search in French or English. Accents are optional, and emoji search works offline. The switch beside the search box opens GIFs and stickers from [KLIPY](https://klipy.com). Tap one to insert it in an app that accepts images.
+Scroll the grid or search in French or English. Accents are optional, and emoji search works offline. The switch beside the search box opens GIFs and stickers. Stickers start with [Google's animated emoji](https://googlefonts.github.io/noto-emoji-animation/), and [KLIPY](https://klipy.com) adds GIFs and more stickers. Tap one to insert it in an app that accepts images.
 
 ## Features
 
@@ -78,7 +79,8 @@ Scroll the grid or search in French or English. Accents are optional, and emoji 
 - Learned words you can view, forget one by one or clear
 - Clipboard history with pin/delete + recent chip for text/images
 - Emoji grid with recents first, and offline search in French and English
-- GIFs and stickers with search, from KLIPY (needs a free key)
+- 609 animated emoji stickers with offline search, no key needed
+- GIFs and more stickers with search, from KLIPY (needs a free key)
 - AI tools through ChatGPT, Gemini, Anthropic, or preset/custom OpenAI-compatible providers (Summarize, Fix Grammar, Expand, free prompt with selected-text context support, language preserved by default)
 - Contextual action icon based on input field type
 - Theme options: `System`, `Light`, `Dark`, `AMOLED Black`
@@ -221,7 +223,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - `app/src/main/java/com/nboard/ime/NboardImeTextInput.kt` — key commit/delete pipeline, shift logic, smart typing integration
 - `app/src/main/java/com/nboard/ime/NboardImeAutoCorrection.kt` — dictionary/variant correction flow
 - `app/src/main/java/com/nboard/ime/NboardImeEmojiPrediction.kt` — emoji + prediction row rendering
-- `app/src/main/java/com/nboard/ime/Klipy.kt` and `NboardImeMedia.kt` — GIF and sticker requests, grid and insertion
+- `app/src/main/java/com/nboard/ime/Klipy.kt`, `AnimatedEmoji.kt` and `NboardImeMedia.kt` — GIF and sticker requests, grid and insertion
 - `app/src/main/java/com/nboard/ime/NboardImeBottomModes.kt` — bottom mode state and UI transitions
 - `app/src/main/java/com/nboard/ime/NboardImeVoice.kt` — voice capture and transcript commit flow
 - `app/src/main/java/com/nboard/ime/NboardImeClipboard.kt` — clipboard UI/history interactions
@@ -264,7 +266,7 @@ OpenAI-compatible API-key providers receive requests at `<base URL>/chat/complet
 
 ## GIF and Sticker Setup (Optional)
 
-GIFs and stickers come from KLIPY, which is free and needs a key:
+Animated emoji stickers work without setup. GIFs and the second sticker source come from KLIPY, which is free and needs a key:
 
 1. Create a key in the [KLIPY Partner Panel](https://partner.klipy.com).
 2. Paste it in **Settings → Typing → KLIPY key**, or add `KLIPY_API_KEY` to `local.properties` to include it in your own build.
@@ -273,7 +275,8 @@ A new key is in testing mode, limited to 100 requests an hour. Request productio
 
 ## Privacy & Security
 
-- Nothing is sent to KLIPY until you open the GIF or sticker tab. KLIPY then receives your searches, IP address, language and region. Nboard sends no user identifier. Both tabs are hidden in password fields and fields that ask keyboards not to learn. An inserted file is kept briefly in the app's cache so the other app can read it.
+- Animated emoji images load from Google Fonts when you open the sticker tab. Google receives your IP address and which images load, not your search. The images are cached on the device.
+- Nothing is sent to KLIPY until you open the GIF tab or choose KLIPY under stickers. An open search carries over when you switch. KLIPY then receives your searches, IP address, language and region. Nboard sends no user identifier. Both tabs are hidden in password fields and fields that ask keyboards not to learn. An inserted file is kept briefly in the app's cache so the other app can read it.
 - Learned words stay on the device. Remove them in **Settings → Typing → Learned words**.
 - ChatGPT credentials are encrypted with an Android Keystore key. Sign out from **Manage OpenAI connection**.
 - AI features require internet access and send prompt text to the provider selected in settings.
@@ -314,6 +317,8 @@ A new key is in testing mode, limited to 100 requests an hour. Request productio
 - Design is heavily inspired by Nothing and its aesthetic.
 
 ## Credits
+
+Animated emoji stickers are [Noto animated emoji](https://googlefonts.github.io/noto-emoji-animation/) by Google, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Settings use Inter and [Instrument Serif](app/src/main/assets/InstrumentSerif-OFL.txt), with design details from [dot.md](https://mathieudvv.github.io/dotmd/).
 

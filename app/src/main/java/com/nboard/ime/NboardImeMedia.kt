@@ -1,8 +1,11 @@
 package com.nboard.ime
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.ImageDecoder
+import android.graphics.Paint
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
@@ -10,6 +13,7 @@ import android.os.Build
 import android.view.ViewGroup
 import android.webkit.MimeTypeMap
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.content.FileProvider
 import androidx.core.view.children
 import androidx.core.view.inputmethod.EditorInfoCompat
@@ -26,11 +30,17 @@ import java.nio.ByteBuffer
 
 private const val MEDIA_CELL_DP = 84
 private const val MEDIA_COLUMN_DP = 120
+private const val STICKER_CELL_DP = 62
+private const val STICKER_COLUMN_DP = 84
 private const val MEDIA_FILE_LIFETIME_MS = 5 * 60_000L
+
+private val STICKER_SOURCES = listOf(MediaKind.ANIMATED_EMOJI, MediaKind.STICKER)
 
 /** Everything behind the GIF and sticker tabs. A null kind means the emoji tab is showing. */
 internal class MediaState {
     var kind: MediaKind? = null
+    var stickerSource = MediaKind.ANIMATED_EMOJI
+    var animatedEmoji: Map<String, String>? = null
     var query = ""
     val items = mutableListOf<MediaItem>()
     var nextPage: Int? = null
@@ -48,11 +58,18 @@ internal fun NboardImeService.resetMedia() {
 }
 
 internal fun NboardImeService.setupMediaPanel() {
-    val tabs = listOf<MediaKind?>(null, MediaKind.GIF, MediaKind.STICKER)
+    Klipy.cacheAnimatedEmoji(File(cacheDir, "animated-emoji"))
     mediaSwitch.children.forEachIndexed { index, tab ->
         tab.setOnClickListener {
             performKeyHaptic(tab)
-            showMediaTab(tabs[index])
+            showMediaTab(when (index) { 0 -> null; 1 -> MediaKind.GIF; else -> media.stickerSource })
+        }
+    }
+    stickerSources.children.forEachIndexed { index, tab ->
+        tab.setOnClickListener {
+            performKeyHaptic(tab)
+            media.stickerSource = STICKER_SOURCES[index]
+            showMediaTab(media.stickerSource)
         }
     }
     mediaGrid.adapter = MediaAdapter(this)
@@ -91,20 +108,30 @@ internal fun NboardImeService.refreshMediaPanel() {
     if (media.kind != null && (privateEditor() || !isEmojiMode)) resetMedia()
     val kind = media.kind
     val browsing = isEmojiMode && !isEmojiSearchMode
-    // Searches go to KLIPY, so private and password fields only get emoji.
+    // Both tabs use the network, so private and password fields only get emoji.
     mediaSwitch.isVisible = browsing && !privateEditor()
     mediaSwitch.background = uiDrawable(R.drawable.bg_media_switch)
-    val selected = when (kind) { null -> 0; MediaKind.GIF -> 1; MediaKind.STICKER -> 2 }
-    mediaSwitch.children.forEachIndexed { index, tab ->
+    selectMediaTab(mediaSwitch, when (kind) { null -> 0; MediaKind.GIF -> 1; else -> 2 })
+    stickerSources.isVisible = kind in STICKER_SOURCES
+    stickerSources.background = uiDrawable(R.drawable.bg_media_switch)
+    selectMediaTab(stickerSources, STICKER_SOURCES.indexOf(kind))
+    mediaPanel.isVisible = browsing && kind != null
+    mediaStatus.setTextColor(uiColor(R.color.key_text))
+    emojiSearchInput.hint = when (kind) {
+        null -> "Search emoji"
+        MediaKind.ANIMATED_EMOJI -> "Search stickers"
+        else -> "Search KLIPY"
+    }
+}
+
+private fun NboardImeService.selectMediaTab(row: ViewGroup, selected: Int) {
+    row.children.forEachIndexed { index, tab ->
         tab.isSelected = index == selected
         tab.background = if (index == selected) uiDrawable(R.drawable.bg_media_tab) else null
         (tab as? ImageView)?.setColorFilter(uiColor(R.color.key_text))
-        (tab as? android.widget.TextView)?.setTextColor(uiColor(R.color.key_text))
+        (tab as? TextView)?.setTextColor(uiColor(R.color.key_text))
         tab.alpha = if (index == selected) 1f else 0.6f
     }
-    mediaPanel.isVisible = browsing && kind != null
-    mediaStatus.setTextColor(uiColor(R.color.key_text))
-    emojiSearchInput.hint = if (kind == null) "Search emoji" else "Search KLIPY"
 }
 
 internal fun NboardImeService.loadMedia(more: Boolean = false) {
@@ -115,13 +142,17 @@ internal fun NboardImeService.loadMedia(more: Boolean = false) {
     if (!more) {
         media.items.clear()
         media.nextPage = null
-        val columns = (resources.displayMetrics.widthPixels / dp(MEDIA_COLUMN_DP)).coerceAtLeast(3)
+        val columns = (resources.displayMetrics.widthPixels / dp(if (kind == MediaKind.GIF) MEDIA_COLUMN_DP else STICKER_COLUMN_DP)).coerceAtLeast(3)
         mediaGrid.layoutManager = GridLayoutManager(this, columns)
         mediaGrid.adapter?.notifyDataSetChanged()
     }
+    if (kind == MediaKind.ANIMATED_EMOJI) {
+        loadAnimatedEmoji()
+        return
+    }
     val key = Klipy.key(this)
     if (key.isBlank()) {
-        showMediaStatus("GIFs and stickers need a free KLIPY key.\nTap to add it in Settings.") {
+        showMediaStatus("KLIPY needs a free key.\nTap to add it in Settings.") {
             startActivity(Intent(this, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_PAGE, "Typing").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         }
@@ -143,6 +174,21 @@ internal fun NboardImeService.loadMedia(more: Boolean = false) {
             // The request address holds the key, so never log the error itself.
             if (!more) showMediaStatus(mediaErrorText(error)) { loadMedia() }
         }
+    }
+}
+
+private fun NboardImeService.loadAnimatedEmoji() {
+    val query = media.query
+    showMediaStatus(null)
+    media.loading = serviceScope.launch {
+        val index = media.animatedEmoji ?: withContext(Dispatchers.IO) {
+            assets.open("animated_emoji.tsv").bufferedReader().useLines { stickers ->
+                assets.open("emoji.tsv").bufferedReader().useLines { names -> AnimatedEmoji.index(stickers, names) }
+            }
+        }.also { media.animatedEmoji = it }
+        media.items += AnimatedEmoji.find(index, query)
+        mediaGrid.adapter?.notifyDataSetChanged()
+        if (media.items.isEmpty()) showMediaStatus("No stickers found")
     }
 }
 
@@ -172,15 +218,15 @@ private fun NboardImeService.insertMedia(item: MediaItem, cell: ImageView) {
     media.inserting = serviceScope.launch {
         try {
             val uri = withContext(Dispatchers.IO) {
-                val copy = File.createTempFile("klipy-", "." + MimeTypeMap.getSingleton().getExtensionFromMimeType(file.mime),
+                val copy = File.createTempFile("media-", "." + MimeTypeMap.getSingleton().getExtensionFromMimeType(file.mime),
                     mediaDirectory(System.currentTimeMillis() - MEDIA_FILE_LIFETIME_MS))
-                copy.writeBytes(Klipy.image(file))
+                copy.writeBytes(Klipy.image(file, item.kind))
                 FileProvider.getUriForFile(this@insertMedia, "$packageName.images", copy)
             }
             val now = currentInputEditorInfo
             // The download can outlive the field it was meant for.
             if (now?.packageName == info.packageName && now?.fieldId == info.fieldId) {
-                commitImage(uri, file.mime, item.title.ifBlank { "KLIPY" })
+                commitImage(uri, file.mime, item.title.ifBlank { "Image" })
             }
         } catch (error: CancellationException) {
             throw error
@@ -206,10 +252,13 @@ private class MediaAdapter(private val ime: NboardImeService) : RecyclerView.Ada
 
     override fun getItemCount() = ime.media.items.size
 
+    override fun getItemViewType(position: Int) = if (ime.media.items[position].kind == MediaKind.GIF) 0 else 1
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Cell {
         val gap = ime.dp(3)
+        val height = ime.dp(if (viewType == 0) MEDIA_CELL_DP else STICKER_CELL_DP)
         return Cell(ImageView(parent.context).apply {
-            layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ime.dp(MEDIA_CELL_DP))
+            layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height)
                 .apply { setMargins(gap, gap, gap, gap) }
             clipToOutline = true
         })
@@ -217,7 +266,7 @@ private class MediaAdapter(private val ime: NboardImeService) : RecyclerView.Ada
 
     override fun onBindViewHolder(cell: Cell, position: Int) {
         val item = ime.media.items[position]
-        val sticker = item.kind == MediaKind.STICKER
+        val sticker = item.kind != MediaKind.GIF
         cell.image.apply {
             background = ime.uiDrawable(R.drawable.bg_key)
             val inset = if (sticker) ime.dp(6) else 0
@@ -232,14 +281,15 @@ private class MediaAdapter(private val ime: NboardImeService) : RecyclerView.Ada
         val file = item.preview(animatedWebp = Build.VERSION.SDK_INT >= 28) ?: return
         cell.loading = ime.serviceScope.launch {
             try {
-                val bytes = Klipy.image(file)
+                val bytes = Klipy.image(file, item.kind)
                 val drawable = withContext(Dispatchers.Default) { decode(bytes) }
                 cell.image.setImageDrawable(drawable)
                 if (Build.VERSION.SDK_INT >= 28) (drawable as? AnimatedImageDrawable)?.start()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                // Leave the empty tile. Tapping it still downloads the full image.
+                // Tapping a tile still downloads the full image. Offline, show the phone's own emoji.
+                if (item.kind == MediaKind.ANIMATED_EMOJI) cell.image.setImageBitmap(glyph(item.title))
             }
         }
     }
@@ -247,6 +297,14 @@ private class MediaAdapter(private val ime: NboardImeService) : RecyclerView.Ada
     override fun onViewRecycled(cell: Cell) {
         cell.loading?.cancel()
         cell.image.setImageDrawable(null)
+    }
+
+    private fun glyph(emoji: String): Bitmap {
+        val size = ime.dp(48)
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size * 0.8f; textAlign = Paint.Align.CENTER }
+            Canvas(it).drawText(emoji, size / 2f, (size - paint.ascent() - paint.descent()) / 2f, paint)
+        }
     }
 
     private fun decode(bytes: ByteArray): Drawable? {

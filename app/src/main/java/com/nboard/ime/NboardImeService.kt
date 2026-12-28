@@ -15,6 +15,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.icu.lang.UCharacter
 import android.icu.lang.UProperty
 import android.icu.text.BreakIterator
@@ -119,6 +120,7 @@ class NboardImeService : InputMethodService() {
     internal lateinit var emojiGridScroll: android.widget.GridView
     internal lateinit var mediaSwitch: LinearLayout
     internal lateinit var mediaPanel: View
+    internal lateinit var stickerSources: LinearLayout
     internal lateinit var mediaGrid: androidx.recyclerview.widget.RecyclerView
     internal lateinit var mediaStatus: TextView
 
@@ -200,6 +202,7 @@ class NboardImeService : InputMethodService() {
     internal lateinit var bigramPredictor: BigramPredictor
 
     internal var activePopupWindow: PopupWindow? = null
+    private var messageWindow: PopupWindow? = null
     internal var activeVariantSession: VariantSelectionSession? = null
     internal var activeSwipePopupSession: SwipePopupSession? = null
     internal var pendingAutoCorrection: AutoCorrectionUndo? = null
@@ -431,6 +434,7 @@ class NboardImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        messageWindow?.dismiss()
         super.onFinishInputView(finishingInput)
         savePredictionLearning()
         clearAutofill()
@@ -622,6 +626,7 @@ class NboardImeService : InputMethodService() {
         emojiGridScroll = root.findViewById(R.id.emojiGridScroll)
         mediaSwitch = root.findViewById(R.id.mediaSwitch)
         mediaPanel = root.findViewById(R.id.mediaPanel)
+        stickerSources = root.findViewById(R.id.stickerSources)
         mediaGrid = root.findViewById(R.id.mediaGrid)
         mediaStatus = root.findViewById(R.id.mediaStatus)
 
@@ -1789,8 +1794,36 @@ class NboardImeService : InputMethodService() {
         return this::leftPunctuationButton.isInitialized && this::rightPunctuationButton.isInitialized
     }
 
+    /** Android 13+ hides toasts from keyboards without notification access, so messages show over the keys. */
     internal fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        messageWindow?.dismiss()
+        if (!::keyboardRoot.isInitialized || !keyboardRoot.isShown || keyboardRoot.windowToken == null) {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val label = TextView(this).apply {
+            text = message
+            textSize = 14f
+            gravity = Gravity.CENTER
+            typeface = ResourcesCompat.getFont(this@NboardImeService, R.font.inter_variable)
+            maxWidth = keyboardRoot.width - dp(32)
+            setTextColor(uiColor(R.color.ai_text))
+            background = GradientDrawable().apply {
+                setColor(uiColor(R.color.ai_bg))
+                cornerRadius = dp(20).toFloat()
+            }
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val popup = PopupWindow(label, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false)
+        popup.isTouchable = false
+        popup.isClippingEnabled = false
+        popup.elevation = dp(6).toFloat()
+        val origin = IntArray(2).also(keyboardRoot::getLocationInWindow)
+        messageWindow = popup
+        popup.showAtLocation(keyboardRoot, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, origin[1] + keyboardRoot.height / 2)
+        val duration = if (message.length > 40) 4000L else 2500L
+        keyboardRoot.postDelayed({ popup.dismiss() }, duration)
     }
 
 }

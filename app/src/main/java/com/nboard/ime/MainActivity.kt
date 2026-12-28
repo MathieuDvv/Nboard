@@ -440,7 +440,7 @@ class MainActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("GIFs and stickers")
-            .setMessage("KLIPY provides them for free. Create a key at partner.klipy.com and paste it here. What you type in GIF search is sent to KLIPY.")
+            .setMessage("Animated emoji stickers work without a key. For GIFs and more stickers, create a free key at partner.klipy.com and paste it here. What you type in KLIPY search is sent to KLIPY.")
             .setView(input)
             .setPositiveButton("Save") { _, _ ->
                 KeyboardModeSettings.saveKlipyApiKey(this, input.text?.toString().orEmpty())
@@ -903,6 +903,7 @@ class MainActivity : AppCompatActivity() {
             • Kotlin Coroutines (Android) — Apache License 2.0
             • OkHttp — Apache License 2.0
             • GIFs and stickers by KLIPY
+            • Animated Noto emoji by Google — CC BY 4.0
             • jose4j — Apache License 2.0
             • Instrument Serif — SIL Open Font License 1.1
             • Unicode CLDR emoji names — Unicode License v3
