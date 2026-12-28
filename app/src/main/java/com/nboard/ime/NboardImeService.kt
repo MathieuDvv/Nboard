@@ -243,13 +243,19 @@ class NboardImeService : InputMethodService() {
         keyboardUiContext = this
         clipboardHistoryStore = ClipboardHistoryStore(this)
         reloadTypingSettings()
-        autoCorrectEngine = AutoCorrect(this)
-        autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
-        bigramPredictor = BigramPredictor(this)
-        bigramPredictor.setModeFromKeyboardMode(keyboardLanguageMode)
-        serviceScope.launch(Dispatchers.Default) {
-            autoCorrectEngine.preload()
-            bigramPredictor.preload()
+        // Publish fully loaded engines on the UI thread. A cold keyboard must
+        // never wait on the dictionary loader's lock just to set its language.
+        serviceScope.launch {
+            autoCorrectEngine = withContext(Dispatchers.Default) {
+                AutoCorrect(this@NboardImeService).apply { preload() }
+            }
+            autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
+            bigramPredictor = withContext(Dispatchers.Default) {
+                BigramPredictor(this@NboardImeService).apply { preload() }
+            }
+            bigramPredictor.setModeFromKeyboardMode(keyboardLanguageMode)
+            predictionRenderCache = null
+            if (isAiModeButtonInitialized()) refreshUi()
         }
 
         reloadBottomModesFromSettings()
@@ -490,6 +496,7 @@ class NboardImeService : InputMethodService() {
                     model = KeyboardModeSettings.loadGeminiModel(this).modelId
                 )
             }
+            AiProvider.CHATGPT -> ChatSession(this)
             AiProvider.ANTHROPIC -> AnthropicClient(
                 apiKey = KeyboardModeSettings.loadAnthropicApiKey(this),
                 model = KeyboardModeSettings.loadAnthropicModel(this).modelId
@@ -1779,6 +1786,8 @@ class NboardImeService : InputMethodService() {
     internal fun isEmojiMostUsedRowInitialized(): Boolean = this::emojiMostUsedRow.isInitialized
 
     internal fun isPredictionRowInitialized(): Boolean = this::predictionRow.isInitialized
+
+    internal fun isAutoCorrectReady(): Boolean = ::autoCorrectEngine.isInitialized
 
     internal fun isBigramPredictorInitialized(): Boolean = this::bigramPredictor.isInitialized
 

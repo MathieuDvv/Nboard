@@ -57,6 +57,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("org.bitbucket.b_c:jose4j:0.9.6")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
     implementation("androidx.autofill:autofill:1.3.0")
     implementation("androidx.core:core-ktx:1.17.0")

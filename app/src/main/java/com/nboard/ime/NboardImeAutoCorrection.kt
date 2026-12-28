@@ -177,7 +177,7 @@ internal fun NboardImeService.applyAutoCorrectionBeforeDelimiter(inputConnection
         lookupTypoCorrection(normalizedSource, contextLanguage)
     }
 
-    if (suggestion == null) {
+    if (suggestion == null && isAutoCorrectReady()) {
         autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
         val startNanos = SystemClock.elapsedRealtimeNanos()
         suggestion = autoCorrectEngine.correct(normalizedSource, previousWord)

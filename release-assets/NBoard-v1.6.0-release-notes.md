@@ -2,6 +2,11 @@
 
 ## [1.6.0] New Year 2027
 
+### Settings and AI
+- Keep the rounded settings groups and show quick profiles under their label. Open Typing, Appearance or AI tools for detailed controls.
+- Choose layouts and dictionaries in the Downloads tabs. Installed packs show their status.
+- Connect with OpenAI through browser sign-in. Choose a provider and use checked model pills for Gemini, Claude and DeepSeek.
+
 ### Typing
 - Download and activate six community layouts in Settings. Spanish QWERTY includes ñ.
 - Select an offline dictionary per profile. Arabic, German, Italian, Portuguese and Spanish join the built-in English and French options.

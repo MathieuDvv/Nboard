@@ -25,8 +25,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.doAfterTextChanged
 
 class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
@@ -48,9 +47,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var aiModelLabel: TextView
     private lateinit var geminiModelValue: TextView
     private lateinit var geminiModelRow: View
-    private lateinit var aiModelDivider: View
     private lateinit var swipeTrailRow: View
-    private lateinit var swipeTrailDivider: View
     private lateinit var leftKeyModesRow: View
     private lateinit var rightKeyModesRow: View
     private lateinit var leftKeyModesValue: TextView
@@ -70,7 +67,8 @@ class MainActivity : AppCompatActivity() {
         setTheme(themeStyleFor(themeMode))
         applyThemePreference(themeMode)
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        pages = SettingsPages(this, ::selectPack)
+        pages.attach()
 
         statusText = findViewById(R.id.statusText)
         languageValue = findViewById(R.id.languageValue)
@@ -91,9 +89,7 @@ class MainActivity : AppCompatActivity() {
         aiModelLabel = findViewById(R.id.aiModelLabel)
         geminiModelValue = findViewById(R.id.geminiModelValue)
         geminiModelRow = findViewById(R.id.geminiModelRow)
-        aiModelDivider = findViewById(R.id.aiModelDivider)
         swipeTrailRow = findViewById(R.id.swipeTrailRow)
-        swipeTrailDivider = findViewById(R.id.swipeTrailDivider)
         leftKeyModesRow = findViewById(R.id.leftKeyModesRow)
         rightKeyModesRow = findViewById(R.id.rightKeyModesRow)
         leftKeyModesValue = findViewById(R.id.leftKeyModesValue)
@@ -103,7 +99,8 @@ class MainActivity : AppCompatActivity() {
         themeValue = findViewById(R.id.themeValue)
         fontValue = findViewById(R.id.fontValue)
 
-        applyStatusBarInset()
+        pages.show(savedInstanceState?.getString("page") ?: "Nboard",
+            savedInstanceState?.getBoolean("layouts", true) ?: true)
         bindActions()
         refreshValues()
         maybeShowFirstLaunchOnboarding()
@@ -114,18 +111,22 @@ class MainActivity : AppCompatActivity() {
         refreshValues()
     }
 
-    private fun applyStatusBarInset() {
-        val content = findViewById<View>(R.id.settingsContent)
-        val baseTop = content.paddingTop
-        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            view.setPadding(view.paddingLeft, baseTop + topInset, view.paddingRight, view.paddingBottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(content)
+    private lateinit var pages: SettingsPages
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("page", pages.current)
+        outState.putBoolean("layouts", pages.layouts)
+        super.onSaveInstanceState(outState)
     }
 
     private fun bindActions() {
+        findViewById<View>(R.id.chatAccount).setOnClickListener {
+            if (ChatSession(this).accounts.isNotEmpty()) manageChatGPT()
+            else AlertDialog.Builder(this).setTitle("Connect with OpenAI")
+                .setMessage("Sign in through your browser. Nboard will use your eligible ChatGPT plan for AI tools. Local typing stays offline.")
+                .setPositiveButton("Continue with ChatGPT") { _, _ -> manageChatGPT() }
+                .setNegativeButton("Cancel", null).show()
+        }
         findViewById<View>(R.id.makeDefaultRow).setOnClickListener {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
         }
@@ -144,8 +145,6 @@ class MainActivity : AppCompatActivity() {
             openLink("https://github.com/MathieuDvv/Nboard/tree/main/Community%20Layouts")
         }
 
-        findViewById<View>(R.id.downloadLayouts).setOnClickListener { showCatalog(true) }
-        findViewById<View>(R.id.downloadLanguages).setOnClickListener { showCatalog(false) }
         findViewById<View>(R.id.importLayoutPackRow).setOnClickListener {
             launchLayoutPackImportPicker()
         }
@@ -155,19 +154,27 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.numberRowSettingRow).setOnClickListener {
-            showNumberRowDialog()
+            val enable = !KeyboardModeSettings.loadNumberRowEnabled(this)
+            KeyboardModeSettings.saveNumberRowEnabled(this, enable)
+            refreshValues()
         }
 
         findViewById<View>(R.id.autoSpaceAfterPunctuationRow).setOnClickListener {
-            showAutoSpaceAfterPunctuationDialog()
+            val enable = !KeyboardModeSettings.loadAutoSpaceAfterPunctuationEnabled(this)
+            KeyboardModeSettings.saveAutoSpaceAfterPunctuationEnabled(this, enable)
+            refreshValues()
         }
 
         findViewById<View>(R.id.autoCapitalizeAfterPunctuationRow).setOnClickListener {
-            showAutoCapitalizeAfterPunctuationDialog()
+            val enable = !KeyboardModeSettings.loadAutoCapitalizeAfterPunctuationEnabled(this)
+            KeyboardModeSettings.saveAutoCapitalizeAfterPunctuationEnabled(this, enable)
+            refreshValues()
         }
 
         findViewById<View>(R.id.returnToLettersAfterNumberSpaceRow).setOnClickListener {
-            showReturnToLettersAfterNumberSpaceDialog()
+            val enable = !KeyboardModeSettings.loadReturnToLettersAfterNumberSpaceEnabled(this)
+            KeyboardModeSettings.saveReturnToLettersAfterNumberSpaceEnabled(this, enable)
+            refreshValues()
         }
 
         findViewById<View>(R.id.languageRow).setOnClickListener {
@@ -195,19 +202,30 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.wordPredictionRow).setOnClickListener {
-            showWordPredictionDialog()
+            val enable = !KeyboardModeSettings.loadWordPredictionEnabled(this)
+            KeyboardModeSettings.saveWordPredictionEnabled(this, enable)
+            refreshValues()
         }
 
         findViewById<View>(R.id.swipeTypingRow).setOnClickListener {
-            showSwipeTypingDialog()
+            val enable = !KeyboardModeSettings.loadSwipeTypingEnabled(this)
+            KeyboardModeSettings.saveSwipeTypingEnabled(this, enable)
+            refreshValues()
         }
 
         swipeTrailRow.setOnClickListener {
-            showSwipeTrailDialog()
+            val enable = !KeyboardModeSettings.loadSwipeTrailEnabled(this)
+            KeyboardModeSettings.saveSwipeTrailEnabled(this, enable)
+            refreshValues()
         }
 
         findViewById<View>(R.id.voiceInputRow).setOnClickListener {
-            showVoiceInputDialog()
+            val enable = !KeyboardModeSettings.loadVoiceInputEnabled(this)
+            KeyboardModeSettings.saveVoiceInputEnabled(this, enable)
+            refreshValues()
+            if (enable && !hasRecordAudioPermission()) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_RECORD_AUDIO_PERMISSION)
+            }
         }
 
         leftKeyModesRow.setOnClickListener {
@@ -247,6 +265,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private inner class ChoiceBuilder : AlertDialog.Builder(this@MainActivity) {
+        lateinit var dialog: AlertDialog
+        override fun create(): AlertDialog = super.create().also { dialog = it }
+    }
+
+    private fun AlertDialog.Builder.choices(
+        options: Array<String>, selected: Int, choose: (android.content.DialogInterface, Int) -> Unit
+    ): AlertDialog.Builder {
+        if (options.size !in 2..8) return setSingleChoiceItems(options, selected) { dialog, index -> choose(dialog, index) }
+        val chips = com.google.android.material.chip.ChipGroup(this@MainActivity)
+        val gap = (18 * resources.displayMetrics.density).toInt()
+        chips.setPadding(gap, gap, gap, 0)
+        val builder = this as ChoiceBuilder
+        options.forEachIndexed { index, text ->
+            chips.addView(pages.choiceChip(text, selected == index).apply {
+                setOnClickListener { choose(builder.dialog, index) }
+            })
+        }
+        return setView(chips)
+    }
+
     private fun showKeyboardLayoutDialog() {
         val installed = LayoutPackManager.listInstalled(this)
         if (installed.isEmpty()) {
@@ -257,9 +296,9 @@ class MainActivity : AppCompatActivity() {
         val labels = installed.map { formatLayoutPackLabel(it) }.toTypedArray()
         val selected = installed.indexOfFirst { it.id == activePackId }.coerceAtLeast(0)
 
-        AlertDialog.Builder(this)
+        ChoiceBuilder()
             .setTitle("Keyboard layout")
-            .setSingleChoiceItems(labels, selected) { dialog, which ->
+            .choices(labels, selected) { dialog, which ->
                 val selectedPack = installed[which]
                 LayoutPackManager.setActive(this, selectedPack.id)
                 refreshValues()
@@ -300,45 +339,25 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showCatalog(layouts: Boolean) {
-        val packs = if (layouts) PackCatalog.layouts else PackCatalog.languages
-        val installed = LayoutPackManager.listInstalled(this).map { it.id }
-        val active = if (layouts) LayoutPackManager.resolveActive(this).id else PackCatalog.active(this)?.id
-        val labels = packs.map { pack ->
-            val state = when {
-                pack.id == active -> "Active"
-                if (layouts) pack.id in installed else pack.file(this).isFile -> "Installed"
-                else -> "Download"
-            }
-            "${pack.name}  ·  $state"
+    private fun selectPack(pack: Pack, layouts: Boolean, local: Boolean) {
+        val active = PackCatalog.active(this)?.id
+        val message = when {
+            layouts -> "Use this key arrangement with your current typing language."
+            local -> "Use this dictionary for suggestions and correction in the active profile."
+            else -> "Download up to 1 MB from GitHub for offline suggestions and correction in this profile. Data by Hermit Dave, FrequencyWords (OpenSubtitles 2018), CC BY-SA 4.0."
         }
-        AlertDialog.Builder(this)
-            .setTitle(if (layouts) "Community layouts" else "Offline typing languages")
-            .setItems(labels.toTypedArray()) { _, index ->
-                val pack = packs[index]
-                val local = if (layouts) pack.id in installed else pack.file(this).isFile
-                val message = when {
-                    layouts -> "Use this key arrangement with your current typing language."
-                    local -> "Use this dictionary for suggestions and correction in the active profile."
-                    else -> "Download up to 1 MB from GitHub for offline suggestions and correction in this profile. Data by Hermit Dave, FrequencyWords (OpenSubtitles 2018), CC BY-SA 4.0."
-                }
-                val dialog = AlertDialog.Builder(this).setTitle(pack.name).setMessage(message)
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton(if (local) "Use" else "Download & use") { _, _ ->
-                        installPack(pack, layouts, local)
-                    }
-                if (!layouts && local) dialog.setNeutralButton("Remove") { _, _ ->
-                    if (pack.file(this).delete()) {
-                        if (active == pack.id) PackCatalog.select(this, null)
-                        refreshValues()
-                    }
-                }
-                dialog.show()
+        val dialog = AlertDialog.Builder(this).setTitle(pack.name).setMessage(message)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (local) "Use" else "Download & use") { _, _ ->
+                installPack(pack, layouts, local)
             }
-            .apply {
-                if (!layouts) setNeutralButton("Built-in languages") { _, _ -> showLanguageDialog() }
+        if (!layouts && local) dialog.setNeutralButton("Remove") { _, _ ->
+            if (pack.file(this).delete()) {
+                if (active == pack.id) PackCatalog.select(this, null)
+                refreshValues()
             }
-            .setNegativeButton("Cancel", null).show()
+        }
+        dialog.show()
     }
 
     private fun installPack(pack: Pack, layouts: Boolean, local: Boolean) {
@@ -388,9 +407,15 @@ class MainActivity : AppCompatActivity() {
         return "${pack.displayName} ($bottomLabel, $sourceLabel)"
     }
 
+    private fun compactName(name: String) = when (name) {
+        "Azerty (legacy)", "Azerty (gboard)" -> "AZERTY"
+        "Qwerty (legacy)", "Qwerty (gboard)" -> "QWERTY"
+        else -> name
+    }
+
     private fun keyboardSummary(pack: LayoutPack): String {
         val bottom = if (pack.isGboardStyle()) "Gboard" else "Classic"
-        return "${pack.displayName} • $bottom"
+        return "${compactName(pack.displayName)} · $bottom"
     }
 
     private fun showLanguageDialog() {
@@ -403,9 +428,9 @@ class MainActivity : AppCompatActivity() {
             KeyboardLanguageMode.DISABLED -> 3
         }
 
-        AlertDialog.Builder(this)
+        ChoiceBuilder()
             .setTitle("Basic autocorrect")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
+            .choices(options, selected) { dialog, which ->
                 val mode = when (which) {
                     1 -> KeyboardLanguageMode.ENGLISH
                     2 -> KeyboardLanguageMode.BOTH
@@ -423,6 +448,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showProviderConfigurationDialog() {
         when (KeyboardModeSettings.loadAiProvider(this)) {
+            AiProvider.CHATGPT -> manageChatGPT()
             AiProvider.GEMINI -> showGeminiApiKeyDialog()
             AiProvider.ANTHROPIC -> showAnthropicApiKeyDialog()
             AiProvider.OPENAI_COMPATIBLE -> showOpenAiConfigurationDialog()
@@ -433,7 +459,8 @@ class MainActivity : AppCompatActivity() {
         val input = EditText(this).apply {
             setText(KeyboardModeSettings.loadGeminiApiKey(this@MainActivity))
             hint = "Paste Gemini API key"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             setSelection(text.length)
         }
 
@@ -450,11 +477,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAiProviderDialog() {
         val providers = AiProvider.entries
-        val labels = arrayOf("Gemini", "Anthropic", "OpenAI-compatible")
+        val labels = arrayOf("Gemini", "Anthropic", "ChatGPT", "OpenAI-compatible")
         val current = KeyboardModeSettings.loadAiProvider(this)
-        AlertDialog.Builder(this)
+        ChoiceBuilder()
             .setTitle("Choose provider")
-            .setSingleChoiceItems(labels, providers.indexOf(current)) { dialog, which ->
+            .choices(labels, providers.indexOf(current)) { dialog, which ->
                 KeyboardModeSettings.saveAiProvider(this, providers[which])
                 refreshValues()
                 dialog.dismiss()
@@ -468,9 +495,9 @@ class MainActivity : AppCompatActivity() {
             AiProvider.GEMINI -> {
                 val models = GeminiModel.entries
                 val current = KeyboardModeSettings.loadGeminiModel(this)
-                AlertDialog.Builder(this)
+                ChoiceBuilder()
                     .setTitle("Gemini model")
-                    .setSingleChoiceItems(
+                    .choices(
                         models.map { it.displayName }.toTypedArray(),
                         models.indexOf(current)
                     ) { dialog, which ->
@@ -484,9 +511,9 @@ class MainActivity : AppCompatActivity() {
             AiProvider.ANTHROPIC -> {
                 val models = AnthropicModel.entries
                 val current = KeyboardModeSettings.loadAnthropicModel(this)
-                AlertDialog.Builder(this)
+                ChoiceBuilder()
                     .setTitle("Anthropic model")
-                    .setSingleChoiceItems(
+                    .choices(
                         models.map { it.displayName }.toTypedArray(),
                         models.indexOf(current)
                     ) { dialog, which ->
@@ -497,7 +524,8 @@ class MainActivity : AppCompatActivity() {
                     .setNegativeButton("Cancel", null)
                     .show()
             }
-            AiProvider.OPENAI_COMPATIBLE -> Unit
+            AiProvider.CHATGPT -> selectChatModel()
+            AiProvider.OPENAI_COMPATIBLE -> showOpenAiConfigurationDialog()
         }
     }
 
@@ -505,7 +533,8 @@ class MainActivity : AppCompatActivity() {
         val input = EditText(this).apply {
             setText(KeyboardModeSettings.loadAnthropicApiKey(this@MainActivity))
             hint = "Paste Anthropic API key"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             setSelection(text.length)
         }
 
@@ -551,15 +580,19 @@ class MainActivity : AppCompatActivity() {
         }
         val apiKeyInput = EditText(this).apply {
             hint = "API key"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             setText(KeyboardModeSettings.loadOpenAiApiKey(this@MainActivity))
         }
+        // An existing provider's credential must never follow an endpoint change.
+        baseUrlInput.doAfterTextChanged { apiKeyInput.text.clear() }
         fun applyPreset(preset: OpenAiProviderPreset, replaceModel: Boolean) {
+            if (replaceModel) apiKeyInput.text.clear()
             val isCustom = preset == OpenAiProviderPreset.CUSTOM
             baseUrlInput.isEnabled = isCustom
             baseUrlInput.alpha = if (isCustom) 1f else 0.65f
             if (!isCustom) {
-                baseUrlInput.setText(preset.defaultBaseUrl)
+                if (baseUrlInput.text.toString() != preset.defaultBaseUrl) baseUrlInput.setText(preset.defaultBaseUrl)
                 if (replaceModel || modelInput.text.isNullOrBlank()) {
                     modelInput.setText(preset.defaultModel)
                 }
@@ -629,9 +662,9 @@ class MainActivity : AppCompatActivity() {
         val modes = HapticMode.entries
         val labels = arrayOf("Off", "System", "Light", "Medium", "Strong")
         val current = KeyboardModeSettings.loadHapticMode(this)
-        AlertDialog.Builder(this)
+        ChoiceBuilder()
             .setTitle("Key vibration")
-            .setSingleChoiceItems(labels, modes.indexOf(current)) { dialog, which ->
+            .choices(labels, modes.indexOf(current)) { dialog, which ->
                 KeyboardModeSettings.saveHapticMode(this, modes[which])
                 refreshValues()
                 dialog.dismiss()
@@ -666,9 +699,9 @@ class MainActivity : AppCompatActivity() {
             KeyboardModeSettings.loadLanguageProfiles(this).second
         }
         val selected = installed.indexOfFirst { it.id == profile.layoutPackId }.coerceAtLeast(0)
-        AlertDialog.Builder(this)
+        ChoiceBuilder()
             .setTitle("Profile ${slot.name}: layout")
-            .setSingleChoiceItems(
+            .choices(
                 installed.map(::formatLayoutPackLabel).toTypedArray(),
                 selected
             ) { dialog, which ->
@@ -690,9 +723,9 @@ class MainActivity : AppCompatActivity() {
         } else {
             KeyboardModeSettings.loadLanguageProfiles(this).second
         }
-        AlertDialog.Builder(this)
+        ChoiceBuilder()
             .setTitle("Profile ${slot.name}: autocorrect")
-            .setSingleChoiceItems(labels, modes.indexOf(profile.languageMode)) { dialog, which ->
+            .choices(labels, modes.indexOf(profile.languageMode)) { dialog, which ->
                 KeyboardModeSettings.saveLanguageProfile(this, slot, pack.id, modes[which])
                 refreshValues()
                 dialog.dismiss()
@@ -711,9 +744,9 @@ class MainActivity : AppCompatActivity() {
             AppThemeMode.AMOLED -> 3
         }
 
-        AlertDialog.Builder(this)
+        ChoiceBuilder()
             .setTitle("Theme")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
+            .choices(options, selected) { dialog, which ->
                 val mode = when (which) {
                     1 -> AppThemeMode.LIGHT
                     2 -> AppThemeMode.DARK
@@ -740,9 +773,9 @@ class MainActivity : AppCompatActivity() {
         val currentSet = if (isLeftSlot) leftOptions.toSet() else rightOptions.toSet()
         val selected = options.indexOfFirst { setOf(it.first, it.second) == currentSet }.coerceAtLeast(0)
 
-        AlertDialog.Builder(this)
+        ChoiceBuilder()
             .setTitle(if (isLeftSlot) "Left key options" else "Right key options")
-            .setSingleChoiceItems(labels, selected) { dialog, which ->
+            .choices(labels, selected) { dialog, which ->
                 val selectedPair = options[which]
                 if (isLeftSlot) {
                     KeyboardModeSettings.saveLeftSlotOptions(this, selectedPair.first, selectedPair.second)
@@ -756,110 +789,14 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showWordPredictionDialog() {
-        val enabled = KeyboardModeSettings.loadWordPredictionEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Word prediction")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                KeyboardModeSettings.saveWordPredictionEnabled(this, which == 0)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showNumberRowDialog() {
-        val enabled = KeyboardModeSettings.loadNumberRowEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Number row")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                KeyboardModeSettings.saveNumberRowEnabled(this, which == 0)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showAutoSpaceAfterPunctuationDialog() {
-        val enabled = KeyboardModeSettings.loadAutoSpaceAfterPunctuationEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Auto-space after punctuation")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                KeyboardModeSettings.saveAutoSpaceAfterPunctuationEnabled(this, which == 0)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showAutoCapitalizeAfterPunctuationDialog() {
-        val enabled = KeyboardModeSettings.loadAutoCapitalizeAfterPunctuationEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Auto-capitalize after punctuation")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                KeyboardModeSettings.saveAutoCapitalizeAfterPunctuationEnabled(this, which == 0)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showReturnToLettersAfterNumberSpaceDialog() {
-        val enabled = KeyboardModeSettings.loadReturnToLettersAfterNumberSpaceEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Return to letters after numbers")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                KeyboardModeSettings.saveReturnToLettersAfterNumberSpaceEnabled(this, which == 0)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showSwipeTypingDialog() {
-        val enabled = KeyboardModeSettings.loadSwipeTypingEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Swipe typing")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                KeyboardModeSettings.saveSwipeTypingEnabled(this, which == 0)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
     private fun showFontDialog() {
         val current = KeyboardModeSettings.loadFontMode(this)
         val options = arrayOf("Inter", "Roboto")
         val selected = if (current == KeyboardFontMode.ROBOTO) 1 else 0
 
-        AlertDialog.Builder(this)
+        ChoiceBuilder()
             .setTitle("Keyboard font")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
+            .choices(options, selected) { dialog, which ->
                 val mode = if (which == 1) KeyboardFontMode.ROBOTO else KeyboardFontMode.INTER
                 KeyboardModeSettings.saveFontMode(this, mode)
                 refreshValues()
@@ -869,59 +806,23 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showVoiceInputDialog() {
-        val enabled = KeyboardModeSettings.loadVoiceInputEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Voice input")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                val shouldEnable = which == 0
-                KeyboardModeSettings.saveVoiceInputEnabled(this, shouldEnable)
-                if (shouldEnable && !hasRecordAudioPermission()) {
-                    ActivityCompat.requestPermissions(
-                        this,
-                        arrayOf(Manifest.permission.RECORD_AUDIO),
-                        REQUEST_RECORD_AUDIO_PERMISSION
-                    )
-                }
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showSwipeTrailDialog() {
-        val enabled = KeyboardModeSettings.loadSwipeTrailEnabled(this)
-        val options = arrayOf("Enabled", "Disabled")
-        val selected = if (enabled) 0 else 1
-
-        AlertDialog.Builder(this)
-            .setTitle("Showing the trail")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                KeyboardModeSettings.saveSwipeTrailEnabled(this, which == 0)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun refreshValues() {
+    internal fun refreshValues() {
         val activeLayoutPack = LayoutPackManager.resolveActive(this)
         val isGboardLayout = activeLayoutPack.isGboardStyle()
         val provider = KeyboardModeSettings.loadAiProvider(this)
         aiProviderValue.text = when (provider) {
+            AiProvider.CHATGPT -> "ChatGPT"
             AiProvider.GEMINI -> "Gemini"
             AiProvider.ANTHROPIC -> "Anthropic"
             AiProvider.OPENAI_COMPATIBLE ->
                 KeyboardModeSettings.loadOpenAiPreset(this).displayName
         }
         val hasDedicatedModelRow = provider != AiProvider.OPENAI_COMPATIBLE
-        geminiModelRow.visibility = if (hasDedicatedModelRow) View.VISIBLE else View.GONE
-        aiModelDivider.visibility = if (hasDedicatedModelRow) View.VISIBLE else View.GONE
+        geminiModelRow.isEnabled = true
+        if (!hasDedicatedModelRow) {
+            aiModelLabel.text = "Model"
+            geminiModelValue.text = KeyboardModeSettings.loadOpenAiModel(this) + " · Edit in configuration"
+        }
         when (provider) {
             AiProvider.GEMINI -> {
                 aiModelLabel.text = "Gemini model"
@@ -931,16 +832,20 @@ class MainActivity : AppCompatActivity() {
                 aiModelLabel.text = "Anthropic model"
                 geminiModelValue.text = KeyboardModeSettings.loadAnthropicModel(this).displayName
             }
+            AiProvider.CHATGPT -> {
+                aiModelLabel.text = "ChatGPT model"
+                geminiModelValue.text = ChatSession(this).modelLabel()
+            }
             AiProvider.OPENAI_COMPATIBLE -> Unit
         }
         val configuredKey = when (provider) {
+            AiProvider.CHATGPT -> ""
             AiProvider.GEMINI -> KeyboardModeSettings.loadGeminiApiKey(this)
             AiProvider.ANTHROPIC -> KeyboardModeSettings.loadAnthropicApiKey(this)
             AiProvider.OPENAI_COMPATIBLE -> KeyboardModeSettings.loadOpenAiApiKey(this)
         }
-        statusText.text = maskApiKeyForDisplay(configuredKey)
+        statusText.text = if (provider == AiProvider.CHATGPT) ChatSession(this).description() else maskApiKeyForDisplay(configuredKey)
         val packLanguage = PackCatalog.active(this)?.name
-        findViewById<TextView>(R.id.packLanguageValue).text = packLanguage ?: "Built-in"
         languageValue.text = packLanguage ?: when (KeyboardModeSettings.loadLanguageMode(this)) {
             KeyboardLanguageMode.FRENCH -> "French"
             KeyboardLanguageMode.ENGLISH -> "English"
@@ -949,7 +854,7 @@ class MainActivity : AppCompatActivity() {
         }
         val (profileA, profileB) = KeyboardModeSettings.loadLanguageProfiles(this)
         languageProfilesValue.text =
-            "A: ${profileDisplayName(profileA)} • B: ${profileDisplayName(profileB)}"
+            "A  ${compactName(profileDisplayName(profileA))}    ·    B  ${compactName(profileDisplayName(profileB))}"
         keyboardValue.text = keyboardSummary(activeLayoutPack)
         val hasImportedActiveLayout = activeLayoutPack.source == LayoutPackSource.IMPORTED
         uploadedLayoutNoticeCard.visibility = if (hasImportedActiveLayout) View.VISIBLE else View.GONE
@@ -995,8 +900,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             "Disabled"
         }
-        swipeTrailRow.visibility = if (swipeTypingEnabled) View.VISIBLE else View.GONE
-        swipeTrailDivider.visibility = if (swipeTypingEnabled) View.VISIBLE else View.GONE
+        swipeTrailRow.isEnabled = swipeTypingEnabled
+        if (!swipeTypingEnabled) swipeTrailValue.text = "Turn on swipe typing first"
         voiceInputValue.text = if (KeyboardModeSettings.loadVoiceInputEnabled(this)) {
             "Enabled"
         } else {
@@ -1011,7 +916,7 @@ class MainActivity : AppCompatActivity() {
         }
         val (leftOptions, rightOptions) = KeyboardModeSettings.loadBottomSlotOptions(this)
         val importedCount = LayoutPackManager.listImported(this).size
-        deleteLayoutPackValue.text = if (importedCount <= 0) "None" else "$importedCount imported"
+        deleteLayoutPackValue.text = if (importedCount <= 0) "None installed" else "$importedCount imported"
         deleteLayoutPackRow.isEnabled = importedCount > 0
         deleteLayoutPackRow.alpha = if (importedCount > 0) 1f else 0.5f
         leftKeyModesValue.text = if (isGboardLayout) {
@@ -1038,6 +943,12 @@ class MainActivity : AppCompatActivity() {
             KeyboardFontMode.INTER -> "Inter"
             KeyboardFontMode.ROBOTO -> "Roboto"
         }
+        pages.update(
+            listOf(numberRowSettingValue, autoSpaceAfterPunctuationValue, autoCapitalizeAfterPunctuationValue,
+                returnToLettersAfterNumberSpaceValue, wordPredictionValue, swipeTypingValue, swipeTrailValue, voiceInputValue),
+            "${themeValue.text} · ${fontValue.text}",
+            aiProviderValue.text.toString()
+        )
     }
 
     private fun maskApiKeyForDisplay(key: String): String {
@@ -1095,6 +1006,8 @@ class MainActivity : AppCompatActivity() {
             • Material Components for Android — Apache License 2.0
             • Kotlin Coroutines (Android) — Apache License 2.0
             • OkHttp — Apache License 2.0
+            • jose4j — Apache License 2.0
+            • Instrument Serif — SIL Open Font License 1.1
             • Kotlin Standard Library — Apache License 2.0
 
             Design note:

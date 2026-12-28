@@ -75,7 +75,7 @@ internal fun NboardImeService.switchQuickLanguageProfile() {
     if (isBigramPredictorInitialized()) {
         bigramPredictor.setModeFromKeyboardMode(keyboardLanguageMode)
     }
-    autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
+    if (isAutoCorrectReady()) autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
     reloadBottomModesFromSettings()
     renderKeyRows()
     refreshUi()

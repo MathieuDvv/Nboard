@@ -47,6 +47,7 @@ enum class KeyboardFontMode(val value: String) {
 enum class AiProvider(val value: String) {
     GEMINI("gemini"),
     ANTHROPIC("anthropic"),
+    CHATGPT("chatgpt"),
     OPENAI_COMPATIBLE("openai_compatible")
 }
 
@@ -360,6 +361,7 @@ object KeyboardModeSettings {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_AI_PROVIDER, AiProvider.GEMINI.value)
         ) {
+            AiProvider.CHATGPT.value -> AiProvider.CHATGPT
             AiProvider.ANTHROPIC.value -> AiProvider.ANTHROPIC
             AiProvider.OPENAI_COMPATIBLE.value -> AiProvider.OPENAI_COMPATIBLE
             else -> AiProvider.GEMINI

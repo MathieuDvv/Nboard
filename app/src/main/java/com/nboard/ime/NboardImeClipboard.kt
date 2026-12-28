@@ -182,7 +182,7 @@ internal fun NboardImeService.buildClipboardRow(): LinearLayout {
 
 internal fun NboardImeService.buildClipboardSpacer(): View {
     return View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).also {
+        layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f).also {
             it.marginStart = dp(5)
         }
     }
@@ -200,8 +200,9 @@ internal fun NboardImeService.buildClipboardButton(
         applyInterTypeface(this)
         isEnabled = enabled
         maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
         textSize = 13f
-        setPadding(dp(14), dp(8), dp(14), dp(8))
+        setPadding(dp(12), dp(4), dp(12), dp(4))
         background = uiDrawable(R.drawable.bg_chip)
         setTextColor(uiColor(R.color.key_text))
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -215,7 +216,7 @@ internal fun NboardImeService.buildClipboardButton(
             tapOnDown = false,
             onTap = onClick
         )
-        layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).also {
+        layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f).also {
             it.marginEnd = dp(5)
         }
     }
@@ -355,9 +356,13 @@ internal fun NboardImeService.resolveClipboardImageMimeType(
     uri: Uri?
 ): String? {
     if (uri?.scheme != "content") return null
+    if (description != null) {
+        for (index in 0 until description.mimeTypeCount) {
+            val type = description.getMimeType(index)
+            if (type.startsWith("image/") && type != "image/*") return type
+        }
+    }
     return contentResolver.getType(uri)?.takeIf { it.startsWith("image/") && it != "image/*" }
-        ?: (0 until (description?.mimeTypeCount ?: 0)).map { description!!.getMimeType(it) }
-            .firstOrNull { it.startsWith("image/") && it != "image/*" }
 }
 
 // Snapshot while Android still grants clipboard access. Only expose verified images.
@@ -387,10 +392,11 @@ internal fun NboardImeService.cacheClipboardImage(source: Uri, mime: String, gen
             val uri = FileProvider.getUriForFile(this@cacheClipboardImage, "$packageName.images", file)
             val preview = decodeClipboardImagePreview(uri, size) ?: return@launch
             withContext(Dispatchers.Main) {
-                if (generation != clipboardGeneration) return@withContext
-                latestClipboardImageUri = uri
-                latestClipboardImageMimeType = mime
-                latestClipboardImagePreview = preview
+                if (generation == clipboardGeneration) {
+                    latestClipboardImageUri = uri
+                    latestClipboardImageMimeType = mime
+                    latestClipboardImagePreview = preview
+                }
                 imageHistory.add(0, uri to preview)
                 copy = null
                 if (imageHistory.size > 4) {
@@ -476,8 +482,10 @@ internal fun NboardImeService.captureClipboardPrimary() {
         latestClipboardImageUri = null
         latestClipboardImagePreview = null
         latestClipboardDismissed = true
-        if (isAiModeButtonInitialized()) refreshUi()
-        if (sensitive || item == null) return
+        if (sensitive || item == null) {
+            if (isAiModeButtonInitialized()) refreshUi()
+            return
+        }
         val itemUri = item.uri
         val imageMimeType = resolveClipboardImageMimeType(description, itemUri)
         if (itemUri != null && imageMimeType != null) {
@@ -485,6 +493,7 @@ internal fun NboardImeService.captureClipboardPrimary() {
             latestClipboardDismissed = false
             scheduleRecentClipboardExpiry()
             cacheClipboardImage(itemUri, imageMimeType, clipboardGeneration)
+            if (isAiModeButtonInitialized()) refreshUi()
             return
         }
         val itemText = item.text?.toString()?.trim().orEmpty()

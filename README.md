@@ -1,52 +1,49 @@
-# Nboard
-
-![Version](https://img.shields.io/badge/version-1.6.0-yellow)
-![Android](https://img.shields.io/badge/android-8.0%2B%20(API%2026)-grey)
-![License](https://img.shields.io/badge/license-AGPL--3.0-lightgrey)
-
+<p align="center"><img src="docs/media/logo.png" width="100" alt="Nboard keyboard icon"></p>
+<h1 align="center">Nboard</h1>
+<p align="center"><b>An Android keyboard with offline suggestions, image paste and optional AI tools.</b></p>
 <p align="center">
-  <img src="docs/media/logo.png" alt="Nboard logo" width="96" height="96" />
+  <img alt="Version 1.6.0" src="https://img.shields.io/badge/version-1.6.0-F7BE00?labelColor=111111">
+  <img alt="Android 8 or later" src="https://img.shields.io/badge/Android-8.0%2B-444444?labelColor=111111">
+  <img alt="AGPL 3.0" src="https://img.shields.io/badge/license-AGPL--3.0-444444?labelColor=111111">
+</p>
+<p align="center">
+  <img src="docs/promo/typing.png" width="30%" alt="French suggestions for the start of année">
+  <img src="docs/promo/settings.png" width="30%" alt="Quick profiles and layout downloads in Settings">
+  <img src="docs/promo/ai-settings.png" width="30%" alt="OpenAI connection and Gemini model selection">
+</p>
+<p align="center">
+  <a href="https://github.com/MathieuDvv/Nboard/releases/latest"><b>Latest release</b></a> ·
+  <a href="#build-locally"><b>Build locally</b></a> ·
+  <a href="#features"><b>Features</b></a> ·
+  <a href="#privacy--security"><b>Privacy</b></a>
 </p>
 
-<p align="center">
-  Minimal Android keyboard with AI tools, clipboard power features, emoji search, and fast typing UX.
-</p>
+## New Year 2027 · 1.6.0
+
+Nboard started as a keyboard for my Nothing Phone. It runs on Android 8 and later. This update adds downloadable layouts and dictionaries, inline password suggestions and a clipboard that stays level with the keyboard. See the [changelog](CHANGELOG.md) for the full release notes.
+
+The project remains in maintenance mode. I’ll fix critical bugs. For major new features, please fork the project or read the [contribution guide](CONTRIBUTING.md) first.
+
+## A closer look
+
+### Layouts and dictionaries
 
 <p align="center">
-  <a href="https://github.com/MathieuDvv/Nboard/releases">Download APK</a>
-  ·
-  <a href="https://github.com/MathieuDvv/Nboard/releases/latest">Download Latest Release</a>
-  ·
-  <a href="#build-locally">Build Locally</a>
-  ·
-  <a href="#features">Features</a>
-  ·
-  <a href="#contributing--feedback">Contributing</a>
+  <img src="docs/promo/layouts.png" width="30%" alt="German QWERTZ installed from the community catalog">
+  <img src="docs/promo/languages.png" width="30%" alt="Downloaded Italian dictionary and available languages">
+  <img src="docs/promo/typing-settings.png" width="30%" alt="Typing controls for predictions, punctuation and gestures">
 </p>
 
-## About
+Choose the keys you want and the language you type in independently. Open **Typing** for punctuation and gestures, **Appearance** for fonts and key controls, or **AI tools** to choose a provider.
 
-Built for Nothing Phone users who wanted a keyboard matching their device's minimal aesthetic — works great on any Android phone.
+### From the clipboard to your note
 
-## Project Status
+<p align="center">
+  <img src="docs/promo/image-history.png" width="32%" alt="Nboard clipboard with a logo ready to paste">
+  <img src="docs/promo/image-paste.png" width="32%" alt="The pasted logo above a French greeting">
+</p>
 
-**1.6.0 · New Year 2027** brings offline typing packs, community layout downloads, inline password-manager suggestions and a stable keyboard height. The project remains in maintenance mode.
-
-I built this keyboard to solve my own problem: wanting a Nothing-inspired keyboard with AI tools. It works great, and I use it daily.
-
-I'll fix critical bugs, but I'm not committing to major new features. The project does what it's meant to do.
-
-If you want additional features, fork it! It's open source (AGPL-3.0) for exactly this reason.
-
-## Screenshots
-
-| Keyboard | AI tools |
-|---|---|
-| ![Keyboard](docs/promo/keyboard.png) | ![AI tools](docs/promo/ai-tools.png) |
-
-| Clipboard | Emoji |
-|---|---|
-| ![Clipboard](docs/promo/clipboard.png) | ![Emoji keyboard](docs/promo/emoji-keyboard.png) |
+Tap an image in the clipboard to paste it into an editor that accepts images. The example uses a temporary notes app on an Android 15 emulator. The keyboard returns to typing at the same height.
 
 ## Features
 
@@ -62,7 +59,7 @@ If you want additional features, fork it! It's open source (AGPL-3.0) for exactl
 - Two quick language profiles with custom names, a dedicated configuration page, per-profile special keys, and a configurable language-switch key
 - Clipboard history with pin/delete + recent chip for text/images
 - Emoji browser + search mode
-- AI tools through Gemini, Anthropic, or preset/custom OpenAI-compatible providers (Summarize, Fix Grammar, Expand, free prompt with selected-text context support, language preserved by default)
+- AI tools through ChatGPT, Gemini, Anthropic, or preset/custom OpenAI-compatible providers (Summarize, Fix Grammar, Expand, free prompt with selected-text context support, language preserved by default)
 - Contextual action icon based on input field type
 - Theme options: `System`, `Light`, `Dark`, `AMOLED Black`
 - Font options: `Inter` / `Roboto`
@@ -80,9 +77,9 @@ These features are currently in beta and may have occasional issues.
 
 ## Layouts and typing languages
 
-In **Settings → Layout packs → Download layouts**, choose Arabic, German QWERTZ, Hindi Inscript, Japanese Romaji, Chinese Pinyin or Russian. Tap **Download & use** to activate the layout. Spanish QWERTY with ñ is built in. Pinyin and Romaji are key arrangements without character conversion.
+In **Settings → Download layouts**, choose Arabic, German QWERTZ, Hindi Inscript, Japanese Romaji, Chinese Pinyin or Russian. Tap **Download & use** to activate the layout. Spanish QWERTY with ñ is built in. Pinyin and Romaji are key arrangements without character conversion.
 
-Use **Typing languages** to select Arabic, German, Italian, Portuguese or Spanish for the current profile. Tap an installed pack to use or remove it. Select **Built-in languages** to return to French, English, both or disabled correction. The optional language replaces the profile's built-in dictionary while selected. Swipe recognition and contextual bigrams are for the built-in languages.
+Use **Settings → Typing languages** to select Arabic, German, Italian, Portuguese or Spanish for the current profile. Tap an installed pack to use or remove it. Select **Built-in languages** to return to French, English, both or disabled correction. The optional language replaces the profile's built-in dictionary while selected. Swipe recognition and contextual bigrams are for the built-in languages.
 
 Downloads come from pinned GitHub revisions and are checked with SHA-256. No typed text is sent to download a pack. The optional frequency lists come from [Hermit Dave’s FrequencyWords](https://github.com/hermitdave/FrequencyWords/tree/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018), based on OpenSubtitles 2018 and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Files are stored unchanged. The keyboard indexes up to 12,000 common words in memory.
 
@@ -90,8 +87,7 @@ Downloads come from pinned GitHub revisions and are checked with SHA-256. No typ
 
 Nboard now supports importing custom keyboard layout packs from a local XML file in settings:
 
-- Open `Settings` → `Layout packs`
-- Tap `Import file`
+- Open **Settings** and tap **Import layout pack**
 - Select an XML file from storage
 
 Expected XML shape:
@@ -218,7 +214,9 @@ Architecture and contributor onboarding are documented in [`DEVELOPER_GUIDE.md`]
 
 ## AI Provider Setup (Optional)
 
-Nboard supports Gemini, Anthropic, and HTTPS OpenAI-compatible chat-completions providers. Choose the provider in `Settings` → `AI settings`.
+Open **Settings → AI tools**. Tap **Connect with OpenAI**, then **Continue with ChatGPT** to authorize an eligible ChatGPT account in your browser. Return to Nboard to select a model or manage the connection. ChatGPT uses the [open-source sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and the [Responses API](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). It does not require an API key.
+
+For API-key access, choose Gemini, Anthropic or OpenAI-compatible under **Provider**. Tap a model pill to select it. The checkmark follows your selection.
 
 For Gemini, choose a supported model and paste your Gemini API key in the app. Local builds may also provide a fallback key:
 
@@ -241,10 +239,11 @@ For an OpenAI-compatible provider:
 
 Choose `Custom` to enter a different HTTPS base URL and model identifier.
 
-Nboard sends requests to `<base URL>/chat/completions`.
+OpenAI-compatible API-key providers receive requests at `<base URL>/chat/completions`.
 
 ## Privacy & Security
 
+- ChatGPT credentials are encrypted with an Android Keystore key. Sign out from **Manage OpenAI connection**.
 - AI features require internet access and send prompt text to the provider selected in settings.
 - Text history stays local. Clips marked sensitive by Android are skipped. The clipboard panel holds up to four cached images of up to 16 MiB each. Removing an image deletes the cached copy. Restarting the keyboard service clears the image cache.
 - Android 11+ password managers can display inline suggestions in compatible apps. Enable your autofill provider in Android settings. Password fields skip word prediction, typing corrections and learning.
@@ -285,6 +284,10 @@ Nboard sends requests to `<base URL>/chat/completions`.
 - Behavior depends on host app editor support.
 - Image paste support depends on target input accepting rich content.
 - Design is heavily inspired by Nothing and its aesthetic.
+
+## Credits
+
+Settings use Inter and [Instrument Serif](app/src/main/assets/InstrumentSerif-OFL.txt), with design details from [dot.md](https://mathieudvv.github.io/dotmd/).
 
 ## License
 
