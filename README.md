@@ -20,7 +20,7 @@
 
 ## New Year 2027 · 1.6.0
 
-Nboard started as a keyboard for my Nothing Phone. It runs on Android 8 and later. This update adds GIFs and stickers, up to six language profiles, downloadable layouts and dictionaries, inline password suggestions and a clipboard that stays level with the keyboard. See the [changelog](CHANGELOG.md) for the full release notes.
+Nboard started as a keyboard for my Nothing Phone. It runs on Android 8 and later. This update fixes letters that swapped or disappeared during fast two-thumb typing. It also adds GIFs and stickers, up to six language profiles, downloadable layouts and dictionaries, inline password suggestions and a clipboard that stays level with the keyboard. See the [changelog](CHANGELOG.md) for the full release notes.
 
 The project remains in maintenance mode. I’ll fix critical bugs. For major new features, please fork the project or read the [contribution guide](CONTRIBUTING.md) first.
 
@@ -70,6 +70,7 @@ Scroll the grid or search in French or English. Accents are optional, and emoji 
 - Smart shift behavior (auto-capitalize, one-shot shift, caps lock)
 - Smart typing assists (auto-space after sentence punctuation, auto-capitalize after punctuation, return to letters after `number + space`)
 - Local autocorrect + prediction (French / English / Both / Disabled) with dictionary + n-gram scoring and on-device learning
+- Fast two-thumb typing: every finger is tracked separately, and taps between keys or at the screen edge count
 - Long-press variants for letters and punctuation (`!`, `?`, `;`, accents)
 - Gboard punctuation row improvements (`','`, `'.'`, and `'`) with adaptive left punctuation key (`/` in URL fields, `@` in email fields)
 - Optional number row toggle in settings

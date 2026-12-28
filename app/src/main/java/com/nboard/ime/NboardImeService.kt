@@ -376,12 +376,15 @@ class NboardImeService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        media.inserting?.cancel()
         clearAutofill()
         super.onFinishInput()
     }
 
     override fun onStartInput(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInput(editorInfo, restarting)
+        // An image still downloading belongs to the previous conversation.
+        if (!restarting) media.inserting?.cancel()
         clearAutofill()
         if (isPasswordInputType(editorInfo?.inputType ?: 0)) {
             isClipboardOpen = false
