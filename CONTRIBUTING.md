@@ -40,7 +40,6 @@ The following feature PRs will be closed as they won't be implemented (FORK inst
 
 Those features could be implemented but are not planned:
 
-- Media features (GIF search, stickers)
 - Password manager integration
 
 You can open PRs for these features:

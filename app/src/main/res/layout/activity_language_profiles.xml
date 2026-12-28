@@ -50,22 +50,31 @@
             android:layout_marginTop="8dp"
             android:fontFamily="@font/inter_variable"
             android:lineSpacingExtra="2sp"
-            android:text="Each profile restores its layout, autocorrect language, and special-key choices when you use the Language key."
+            android:text="Each profile keeps its own layout, language and special keys. On the keyboard, hold the space bar and slide up to choose one, or tap the Language key for the next one."
             android:textColor="?android:attr/textColorSecondary"
             android:textSize="14sp" />
 
-        <include
-            android:id="@+id/profileACard"
-            layout="@layout/item_language_profile_settings"
+        <LinearLayout
+            android:id="@+id/profileCards"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp" />
+            android:layout_marginTop="6dp"
+            android:orientation="vertical" />
 
-        <include
-            android:id="@+id/profileBCard"
-            layout="@layout/item_language_profile_settings"
+        <TextView
+            android:id="@+id/addProfileButton"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp" />
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_settings_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="@font/inter_variable"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:gravity="center"
+            android:text="Add a profile"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="15sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>

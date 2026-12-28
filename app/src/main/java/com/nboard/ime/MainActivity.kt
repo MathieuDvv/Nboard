@@ -99,7 +99,7 @@ class MainActivity : AppCompatActivity() {
         themeValue = findViewById(R.id.themeValue)
         fontValue = findViewById(R.id.fontValue)
 
-        pages.show(savedInstanceState?.getString("page") ?: "Nboard",
+        pages.show(savedInstanceState?.getString("page") ?: intent.getStringExtra(EXTRA_PAGE) ?: "Nboard",
             savedInstanceState?.getBoolean("layouts", true) ?: true)
         bindActions()
         refreshValues()
@@ -198,6 +198,8 @@ class MainActivity : AppCompatActivity() {
             KeyboardModeSettings.saveWordPredictionEnabled(this, enable)
             refreshValues()
         }
+
+        findViewById<View>(R.id.klipyKeyRow).setOnClickListener { showKlipyKeyDialog() }
 
         findViewById<View>(R.id.swipeTypingRow).setOnClickListener {
             val enable = !KeyboardModeSettings.loadSwipeTypingEnabled(this)
@@ -388,12 +390,6 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Imported: ${imported.displayName}", Toast.LENGTH_SHORT).show()
     }
 
-    private fun formatLayoutPackLabel(pack: LayoutPack): String {
-        val sourceLabel = if (pack.source == LayoutPackSource.BUILTIN) "Built-in" else "Imported"
-        val bottomLabel = if (pack.isGboardStyle()) "Gboard" else "Classic"
-        return "${pack.displayName} ($bottomLabel, $sourceLabel)"
-    }
-
     private fun compactName(name: String) = when (name) {
         "Azerty (legacy)", "Azerty (gboard)" -> "AZERTY"
         "Qwerty (legacy)", "Qwerty (gboard)" -> "QWERTY"
@@ -430,6 +426,27 @@ class MainActivity : AppCompatActivity() {
                 KeyboardModeSettings.saveGeminiApiKey(this, input.text?.toString().orEmpty())
                 refreshValues()
             }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showKlipyKeyDialog() {
+        val input = EditText(this).apply {
+            setText(KeyboardModeSettings.loadKlipyApiKey(this@MainActivity))
+            hint = "Paste KLIPY key"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            setSelection(text.length)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("GIFs and stickers")
+            .setMessage("KLIPY provides them for free. Create a key at partner.klipy.com and paste it here. What you type in GIF search is sent to KLIPY.")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                KeyboardModeSettings.saveKlipyApiKey(this, input.text?.toString().orEmpty())
+                refreshValues()
+            }
+            .setNeutralButton("Get a key") { _, _ -> openLink("https://partner.klipy.com") }
             .setNegativeButton("Cancel", null)
             .show()
     }
@@ -632,67 +649,6 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showLanguageProfilesDialog() {
-        val (profileA, profileB) = KeyboardModeSettings.loadLanguageProfiles(this)
-        val labels = arrayOf(
-            "Profile A — ${formatLanguageProfile(profileA)}",
-            "Profile B — ${formatLanguageProfile(profileB)}"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Quick language profiles")
-            .setItems(labels) { _, which ->
-                showLanguageProfileLayoutDialog(
-                    if (which == 0) LanguageProfileSlot.A else LanguageProfileSlot.B
-                )
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showLanguageProfileLayoutDialog(slot: LanguageProfileSlot) {
-        val installed = LayoutPackManager.listInstalled(this)
-        if (installed.isEmpty()) return
-        val profile = if (slot == LanguageProfileSlot.A) {
-            KeyboardModeSettings.loadLanguageProfiles(this).first
-        } else {
-            KeyboardModeSettings.loadLanguageProfiles(this).second
-        }
-        val selected = installed.indexOfFirst { it.id == profile.layoutPackId }.coerceAtLeast(0)
-        ChoiceBuilder()
-            .setTitle("Profile ${slot.name}: layout")
-            .choices(
-                installed.map(::formatLayoutPackLabel).toTypedArray(),
-                selected
-            ) { dialog, which ->
-                dialog.dismiss()
-                showLanguageProfileCorrectionDialog(slot, installed[which])
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showLanguageProfileCorrectionDialog(
-        slot: LanguageProfileSlot,
-        pack: LayoutPack
-    ) {
-        val modes = KeyboardLanguageMode.entries
-        val labels = arrayOf("French", "English", "French + English", "Disabled")
-        val profile = if (slot == LanguageProfileSlot.A) {
-            KeyboardModeSettings.loadLanguageProfiles(this).first
-        } else {
-            KeyboardModeSettings.loadLanguageProfiles(this).second
-        }
-        ChoiceBuilder()
-            .setTitle("Profile ${slot.name}: autocorrect")
-            .choices(labels, modes.indexOf(profile.languageMode)) { dialog, which ->
-                KeyboardModeSettings.saveLanguageProfile(this, slot, pack.id, modes[which])
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
     private fun showThemeDialog() {
         val current = KeyboardModeSettings.loadThemeMode(this)
         val options = arrayOf("System", "Light", "Dark", "AMOLED Black")
@@ -811,9 +767,10 @@ class MainActivity : AppCompatActivity() {
             KeyboardLanguageMode.BOTH -> "French + English"
             KeyboardLanguageMode.DISABLED -> "Disabled"
         }
-        val (profileA, profileB) = KeyboardModeSettings.loadLanguageProfiles(this)
-        languageProfilesValue.text =
-            "A  ${compactName(profileDisplayName(profileA))}    ·    B  ${compactName(profileDisplayName(profileB))}"
+        languageProfilesValue.text = KeyboardModeSettings.loadLanguageProfiles(this).entries
+            .joinToString("  ·  ") { (slot, profile) ->
+                "${slot.name}  ${compactName(KeyboardModeSettings.profileDisplayName(this, profile))}"
+            }
         keyboardValue.text = keyboardSummary(activeLayoutPack)
         val hasImportedActiveLayout = activeLayoutPack.source == LayoutPackSource.IMPORTED
         uploadedLayoutNoticeCard.visibility = if (hasImportedActiveLayout) View.VISIBLE else View.GONE
@@ -865,6 +822,11 @@ class MainActivity : AppCompatActivity() {
             "Enabled"
         } else {
             "Disabled"
+        }
+        findViewById<TextView>(R.id.klipyKeyValue).text = when {
+            KeyboardModeSettings.loadKlipyApiKey(this).isNotBlank() -> "Your key"
+            Klipy.key(this).isNotBlank() -> "Included"
+            else -> "Not set"
         }
         hapticModeValue.text = when (KeyboardModeSettings.loadHapticMode(this)) {
             HapticMode.OFF -> "Off"
@@ -932,31 +894,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun formatLanguageProfile(profile: LanguageProfile): String {
-        val pack = LayoutPackManager.listInstalled(this)
-            .firstOrNull { it.id == profile.layoutPackId }
-            ?.displayName
-            ?: profile.layoutPackId
-        return "$pack, ${languageModeLabel(profile.languageMode)}"
-    }
-
-    private fun profileDisplayName(profile: LanguageProfile): String {
-        val layoutName = LayoutPackManager.listInstalled(this)
-            .firstOrNull { it.id == profile.layoutPackId }
-            ?.displayName
-            ?: profile.layoutPackId
-        return resolveLanguageProfileDisplayName(profile.customName, layoutName)
-    }
-
-    private fun languageModeLabel(mode: KeyboardLanguageMode): String {
-        return when (mode) {
-            KeyboardLanguageMode.FRENCH -> "French"
-            KeyboardLanguageMode.ENGLISH -> "English"
-            KeyboardLanguageMode.BOTH -> "French + English"
-            KeyboardLanguageMode.DISABLED -> "Disabled"
-        }
-    }
-
     private fun showLibrariesDialog() {
         val message = """
             • AndroidX Core KTX — Apache License 2.0
@@ -965,6 +902,7 @@ class MainActivity : AppCompatActivity() {
             • Material Components for Android — Apache License 2.0
             • Kotlin Coroutines (Android) — Apache License 2.0
             • OkHttp — Apache License 2.0
+            • GIFs and stickers by KLIPY
             • jose4j — Apache License 2.0
             • Instrument Serif — SIL Open Font License 1.1
             • Unicode CLDR emoji names — Unicode License v3
@@ -1043,6 +981,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_RECORD_AUDIO_PERMISSION = 1004
+        internal const val EXTRA_PAGE = "page"
     }
 }
 

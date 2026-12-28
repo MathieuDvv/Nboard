@@ -63,7 +63,8 @@ internal fun languageEntries(installed: Set<String>, active: String): List<PackE
                 "de" -> "German · 647 KB"
                 "es" -> "Spanish · 643 KB"
                 "it" -> "Italian · 638 KB"
-                else -> "Portuguese · 638 KB"
+                "pt" -> "Portuguese · 638 KB"
+                else -> "Russian · 999 KB"
             }
             PackEntry(pack.id, pack.name, detail, pack.id in installed, active == pack.id, pack)
         } +
@@ -103,7 +104,9 @@ internal object PackCatalog {
         Pack("it", "Italiano", "$WORDS/it/it_50k.txt",
             "bb96cdcb56d28342c1e909db6b2525448b7767136b7e86a2ccc649a1be66fc19"),
         Pack("pt", "Português", "$WORDS/pt/pt_50k.txt",
-            "f97704382f97273ff59488b1885e7ac90d20f81fd92e5fbad3e3ce43633f495c")
+            "f97704382f97273ff59488b1885e7ac90d20f81fd92e5fbad3e3ce43633f495c"),
+        Pack("ru", "Русский", "$WORDS/ru/ru_50k.txt",
+            "6095f507cc167488ec66ada5a85ac50433503a08ad24a07c6eabdf54352c4e7f")
     )
 
     private val client by lazy {

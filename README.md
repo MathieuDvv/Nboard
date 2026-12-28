@@ -20,7 +20,7 @@
 
 ## New Year 2027 · 1.6.0
 
-Nboard started as a keyboard for my Nothing Phone. It runs on Android 8 and later. This update adds downloadable layouts and dictionaries, inline password suggestions and a clipboard that stays level with the keyboard. See the [changelog](CHANGELOG.md) for the full release notes.
+Nboard started as a keyboard for my Nothing Phone. It runs on Android 8 and later. This update adds GIFs and stickers, up to six language profiles, downloadable layouts and dictionaries, inline password suggestions and a clipboard that stays level with the keyboard. See the [changelog](CHANGELOG.md) for the full release notes.
 
 The project remains in maintenance mode. I’ll fix critical bugs. For major new features, please fork the project or read the [contribution guide](CONTRIBUTING.md) first.
 
@@ -36,6 +36,15 @@ The project remains in maintenance mode. I’ll fix critical bugs. For major new
 
 Choose the keys you want and the language you type in independently. Open **Typing** for punctuation and gestures, **Appearance** for fonts and key controls, or **AI tools** to choose a provider.
 
+### Switch language from the space bar
+
+<p align="center">
+  <img src="docs/promo/profiles.png" width="32%" alt="Russian, English and French profiles above the space bar">
+  <img src="docs/promo/learned-words.png" width="32%" alt="Learned words, each with a Forget button">
+</p>
+
+Hold the space bar, slide up to a profile and release. Open **Typing → Learned words** to see what the keyboard remembers and remove it.
+
 ### From the clipboard to your note
 
 <p align="center">
@@ -45,14 +54,14 @@ Choose the keys you want and the language you type in independently. Open **Typi
 
 Tap an image in the clipboard to paste it into an editor that accepts images. The example uses a temporary notes app on an Android 15 emulator. The keyboard returns to typing at the same height.
 
-### Find an emoji
+### Find an emoji, GIF or sticker
 
 <p align="center">
-  <img src="docs/promo/emoji.png" width="32%" alt="Emoji grid with recent emoji first">
+  <img src="docs/promo/emoji.png" width="32%" alt="Emoji grid with the emoji, GIF and sticker switch">
   <img src="docs/promo/emoji-search.png" width="32%" alt="Party emoji found by typing fete">
 </p>
 
-Scroll the grid or search in French or English. Accents are optional, and search works offline.
+Scroll the grid or search in French or English. Accents are optional, and emoji search works offline. The switch beside the search box opens GIFs and stickers from [KLIPY](https://klipy.com). Tap one to insert it in an app that accepts images.
 
 ## Features
 
@@ -65,9 +74,11 @@ Scroll the grid or search in French or English. Accents are optional, and search
 - Optional number row toggle in settings
 - Spacebar cursor swipe
 - Configurable key haptics (`Off`, `System`, `Light`, `Medium`, `Strong`) and press animations
-- Two quick language profiles with custom names, a dedicated configuration page, per-profile special keys, and a configurable language-switch key
+- Up to six quick language profiles with custom names and special keys. Hold the space bar to choose one, or use the Language key
+- Learned words you can view, forget one by one or clear
 - Clipboard history with pin/delete + recent chip for text/images
 - Emoji grid with recents first, and offline search in French and English
+- GIFs and stickers with search, from KLIPY (needs a free key)
 - AI tools through ChatGPT, Gemini, Anthropic, or preset/custom OpenAI-compatible providers (Summarize, Fix Grammar, Expand, free prompt with selected-text context support, language preserved by default)
 - Contextual action icon based on input field type
 - Theme options: `System`, `Light`, `Dark`, `AMOLED Black`
@@ -88,7 +99,7 @@ These features are currently in beta and may have occasional issues.
 
 Open **Settings → Keyboard layouts** for the built-in, community and imported layouts in one list. Tap an installed layout to switch to it. You can also download Arabic, German QWERTZ, Hindi Inscript, Japanese Romaji, Chinese Pinyin or Russian. Tap **Download & use** to install and activate one. AZERTY, QWERTY and Spanish QWERTY with ñ are built in. Pinyin and Romaji are key arrangements without character conversion.
 
-Open **Settings → Typing languages** to choose French, English, both, or **Off** for the current profile. Arabic, German, Italian, Portuguese and Spanish are in the same list as downloads. Tap a downloaded language to use or remove it. **Quick profiles** can use downloaded languages too. The optional language replaces the profile's built-in dictionary while selected. Swipe recognition and contextual bigrams are for the built-in languages.
+Open **Settings → Typing languages** to choose French, English, both, or **Off** for the current profile. Arabic, German, Italian, Portuguese, Russian and Spanish are in the same list as downloads. Tap a downloaded language to use or remove it. **Quick profiles** can use downloaded languages too. The optional language replaces the profile's built-in dictionary while selected. Swipe recognition and contextual bigrams are for the built-in languages.
 
 Downloads come from pinned GitHub revisions and are checked with SHA-256. No typed text is sent to download a pack. The optional frequency lists come from [Hermit Dave’s FrequencyWords](https://github.com/hermitdave/FrequencyWords/tree/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018), based on OpenSubtitles 2018 and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Files are stored unchanged. The keyboard indexes up to 12,000 common words in memory. Emoji names come from Unicode CLDR under the [Unicode License v3](app/src/main/assets/UNICODE-LICENSE.txt).
 
@@ -210,6 +221,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - `app/src/main/java/com/nboard/ime/NboardImeTextInput.kt` — key commit/delete pipeline, shift logic, smart typing integration
 - `app/src/main/java/com/nboard/ime/NboardImeAutoCorrection.kt` — dictionary/variant correction flow
 - `app/src/main/java/com/nboard/ime/NboardImeEmojiPrediction.kt` — emoji + prediction row rendering
+- `app/src/main/java/com/nboard/ime/Klipy.kt` and `NboardImeMedia.kt` — GIF and sticker requests, grid and insertion
 - `app/src/main/java/com/nboard/ime/NboardImeBottomModes.kt` — bottom mode state and UI transitions
 - `app/src/main/java/com/nboard/ime/NboardImeVoice.kt` — voice capture and transcript commit flow
 - `app/src/main/java/com/nboard/ime/NboardImeClipboard.kt` — clipboard UI/history interactions
@@ -250,18 +262,25 @@ Choose `Custom` to enter a different HTTPS base URL and model identifier.
 
 OpenAI-compatible API-key providers receive requests at `<base URL>/chat/completions`.
 
+## GIF and Sticker Setup (Optional)
+
+GIFs and stickers come from KLIPY, which is free and needs a key:
+
+1. Create a key in the [KLIPY Partner Panel](https://partner.klipy.com).
+2. Paste it in **Settings → Typing → KLIPY key**, or add `KLIPY_API_KEY` to `local.properties` to include it in your own build.
+
+A new key is in testing mode, limited to 100 requests an hour. Request production access in the panel to lift the limit. A key included in an APK can be extracted from it. Animated previews need Android 9 or later. Older versions show a still image.
+
 ## Privacy & Security
 
+- Nothing is sent to KLIPY until you open the GIF or sticker tab. KLIPY then receives your searches, IP address, language and region. Nboard sends no user identifier. Both tabs are hidden in password fields and fields that ask keyboards not to learn. An inserted file is kept briefly in the app's cache so the other app can read it.
+- Learned words stay on the device. Remove them in **Settings → Typing → Learned words**.
 - ChatGPT credentials are encrypted with an Android Keystore key. Sign out from **Manage OpenAI connection**.
 - AI features require internet access and send prompt text to the provider selected in settings.
 - Text history stays local. Clips marked sensitive by Android are skipped. The clipboard panel holds up to four cached images of up to 16 MiB each. Removing an image deletes the cached copy. Restarting the keyboard service clears the image cache.
 - Android 11+ password managers can display inline suggestions in compatible apps. Enable your autofill provider in Android settings. Password fields skip word prediction, typing corrections and learning.
 - No telemetry or usage tracking is implemented.
 - Nboard is open source, so behavior is fully auditable.
-
-## Future updates (Not planned yet)
-
-- GIF search
 
 ## Contributing & Feedback
 

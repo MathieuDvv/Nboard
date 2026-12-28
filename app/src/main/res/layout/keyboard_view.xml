@@ -236,6 +236,45 @@
                         android:orientation="horizontal" />
                 </HorizontalScrollView>
 
+                <LinearLayout
+                    android:id="@+id/mediaSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:orientation="horizontal"
+                    android:padding="3dp">
+
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:layout_width="44dp"
+                        android:layout_height="match_parent"
+                        android:background="@null"
+                        android:contentDescription="Emoji"
+                        android:padding="7dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_smile_lucide" />
+
+                    <TextView
+                        android:layout_width="44dp"
+                        android:layout_height="match_parent"
+                        android:clickable="true"
+                        android:contentDescription="GIFs"
+                        android:focusable="true"
+                        android:fontFamily="@font/inter_variable"
+                        android:gravity="center"
+                        android:text="GIF"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:layout_width="44dp"
+                        android:layout_height="match_parent"
+                        android:background="@null"
+                        android:contentDescription="Stickers"
+                        android:padding="7dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_sticker_lucide" />
+                </LinearLayout>
+
             </LinearLayout>
 
             <GridView
@@ -249,6 +288,31 @@
                 android:horizontalSpacing="4dp"
                 android:verticalSpacing="4dp"
                 android:stretchMode="columnWidth" />
+
+            <FrameLayout
+                android:id="@+id/mediaPanel"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="4dp"
+                android:layout_weight="1"
+                android:visibility="gone">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/mediaGrid"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <TextView
+                    android:id="@+id/mediaStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="@font/inter_variable"
+                    android:gravity="center"
+                    android:lineSpacingExtra="3sp"
+                    android:padding="16dp"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
 
         <LinearLayout

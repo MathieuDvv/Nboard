@@ -28,6 +28,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_API_KEY", "\"${localProperty("GEMINI_API_KEY")}\"")
+        buildConfigField("String", "KLIPY_API_KEY", "\"${localProperty("KLIPY_API_KEY")}\"")
     }
 
     buildTypes {

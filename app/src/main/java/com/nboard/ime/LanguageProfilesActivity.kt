@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -12,8 +13,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class LanguageProfilesActivity : AppCompatActivity() {
-    private lateinit var profileAViews: ProfileViews
-    private lateinit var profileBViews: ProfileViews
+    private val profileViews = mutableListOf<ProfileViews>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val themeMode = KeyboardModeSettings.loadThemeMode(this)
@@ -22,19 +22,11 @@ class LanguageProfilesActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_language_profiles)
 
-        profileAViews = bindProfileViews(
-            findViewById(R.id.profileACard),
-            LanguageProfileSlot.A
-        )
-        profileBViews = bindProfileViews(
-            findViewById(R.id.profileBCard),
-            LanguageProfileSlot.B
-        )
-
         findViewById<View>(R.id.profilesBackButton).setOnClickListener { finish() }
+        findViewById<View>(R.id.addProfileButton).setOnClickListener {
+            if (KeyboardModeSettings.addLanguageProfile(this) != null) refreshProfiles()
+        }
         applyStatusBarInset()
-        bindProfileActions(profileAViews)
-        bindProfileActions(profileBViews)
         refreshProfiles()
     }
 
@@ -48,6 +40,7 @@ class LanguageProfilesActivity : AppCompatActivity() {
             slot = slot,
             title = root.findViewById(R.id.profileTitle),
             activeBadge = root.findViewById(R.id.profileActiveBadge),
+            removeButton = root.findViewById(R.id.profileRemoveButton),
             nameRow = root.findViewById(R.id.profileNameRow),
             nameValue = root.findViewById(R.id.profileNameValue),
             layoutRow = root.findViewById(R.id.profileLayoutRow),
@@ -62,6 +55,7 @@ class LanguageProfilesActivity : AppCompatActivity() {
     }
 
     private fun bindProfileActions(views: ProfileViews) {
+        views.removeButton.setOnClickListener { confirmRemove(views.slot) }
         views.nameRow.setOnClickListener { showNameDialog(views.slot) }
         views.layoutRow.setOnClickListener { showLayoutDialog(views.slot) }
         views.languageRow.setOnClickListener { showLanguageDialog(views.slot) }
@@ -71,6 +65,18 @@ class LanguageProfilesActivity : AppCompatActivity() {
         views.rightKeysRow.setOnClickListener {
             showBottomKeyOptionsDialog(views.slot, isLeftSlot = false)
         }
+    }
+
+    private fun confirmRemove(slot: LanguageProfileSlot) {
+        AlertDialog.Builder(this)
+            .setTitle("Remove ${KeyboardModeSettings.profileDisplayName(this, loadProfile(slot))}?")
+            .setMessage("This deletes profile ${slot.name}. Its layout and dictionary stay installed.")
+            .setPositiveButton("Remove") { _, _ ->
+                KeyboardModeSettings.removeLanguageProfile(this, slot)
+                refreshProfiles()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showNameDialog(slot: LanguageProfileSlot) {
@@ -129,7 +135,7 @@ class LanguageProfilesActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Profile ${slot.name}: language")
             .setSingleChoiceItems(
-                (modes.map(::languageModeLabel) + packs.map { it.name }).toTypedArray(),
+                (modes.map { it.label() } + packs.map { it.name }).toTypedArray(),
                 if (active != null) modes.size + packs.indexOf(active) else modes.indexOf(profile.languageMode)
             ) { dialog, which ->
                 val mode = modes.getOrNull(which)
@@ -185,10 +191,27 @@ class LanguageProfilesActivity : AppCompatActivity() {
     }
 
     private fun refreshProfiles() {
-        val (profileA, profileB) = KeyboardModeSettings.loadLanguageProfiles(this)
+        val profiles = KeyboardModeSettings.loadLanguageProfiles(this)
+        if (profileViews.map { it.slot } != profiles.keys.toList()) {
+            val cards = findViewById<LinearLayout>(R.id.profileCards)
+            cards.removeAllViews()
+            profileViews.clear()
+            for (slot in profiles.keys) {
+                val card = layoutInflater.inflate(R.layout.item_language_profile_settings, cards, false)
+                (card.layoutParams as LinearLayout.LayoutParams).topMargin =
+                    (14 * resources.displayMetrics.density).toInt()
+                cards.addView(card)
+                profileViews += bindProfileViews(card, slot).also(::bindProfileActions)
+            }
+        }
         val active = KeyboardModeSettings.loadActiveLanguageProfileSlot(this)
-        renderProfile(profileAViews, profileA, active)
-        renderProfile(profileBViews, profileB, active)
+        val removable = profiles.size > LanguageProfileSlot.MIN_PROFILES
+        for (views in profileViews) {
+            views.removeButton.visibility = if (removable) View.VISIBLE else View.GONE
+            renderProfile(views, profiles.getValue(views.slot), active)
+        }
+        findViewById<View>(R.id.addProfileButton).visibility =
+            if (profiles.size < LanguageProfileSlot.entries.size) View.VISIBLE else View.GONE
     }
 
     private fun renderProfile(
@@ -200,7 +223,7 @@ class LanguageProfilesActivity : AppCompatActivity() {
             .firstOrNull { it.id == profile.layoutPackId }
         val layoutName = pack?.displayName ?: profile.layoutPackId
         val displayName = resolveLanguageProfileDisplayName(profile.customName, layoutName)
-        views.title.text = displayName
+        views.title.text = "${views.slot.name}  ·  $displayName"
         views.activeBadge.visibility = if (views.slot == active) View.VISIBLE else View.GONE
         views.nameValue.text = if (profile.customName.isBlank()) {
             "Uses layout name"
@@ -208,8 +231,7 @@ class LanguageProfilesActivity : AppCompatActivity() {
             profile.customName
         }
         views.layoutValue.text = layoutName
-        views.languageValue.text = PackCatalog.active(this, views.slot)?.name
-            ?: languageModeLabel(profile.languageMode)
+        views.languageValue.text = KeyboardModeSettings.profileLanguageLabel(this, views.slot, profile)
         views.leftKeysValue.text =
             formatBottomModePair(profile.leftKeyModes[0], profile.leftKeyModes[1])
         views.rightKeysValue.text =
@@ -217,8 +239,7 @@ class LanguageProfilesActivity : AppCompatActivity() {
     }
 
     private fun loadProfile(slot: LanguageProfileSlot): LanguageProfile {
-        val profiles = KeyboardModeSettings.loadLanguageProfiles(this)
-        return if (slot == LanguageProfileSlot.A) profiles.first else profiles.second
+        return KeyboardModeSettings.loadLanguageProfiles(this).getValue(slot)
     }
 
     private fun formatLayoutPackLabel(pack: LayoutPack): String {
@@ -238,15 +259,6 @@ class LanguageProfilesActivity : AppCompatActivity() {
             BottomKeyMode.EMOJI -> "Emoji"
             BottomKeyMode.LANGUAGE -> "Language"
             BottomKeyMode.APOSTROPHE -> "Apostrophe"
-        }
-    }
-
-    private fun languageModeLabel(mode: KeyboardLanguageMode): String {
-        return when (mode) {
-            KeyboardLanguageMode.FRENCH -> "French"
-            KeyboardLanguageMode.ENGLISH -> "English"
-            KeyboardLanguageMode.BOTH -> "French + English"
-            KeyboardLanguageMode.DISABLED -> "Disabled"
         }
     }
 
@@ -290,6 +302,7 @@ class LanguageProfilesActivity : AppCompatActivity() {
         val slot: LanguageProfileSlot,
         val title: TextView,
         val activeBadge: TextView,
+        val removeButton: View,
         val nameRow: View,
         val nameValue: TextView,
         val layoutRow: View,

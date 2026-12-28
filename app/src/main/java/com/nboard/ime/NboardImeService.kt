@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
@@ -116,6 +117,10 @@ class NboardImeService : InputMethodService() {
     internal lateinit var emojiMostUsedRow: LinearLayout
     internal lateinit var emojiSearchInput: EditText
     internal lateinit var emojiGridScroll: android.widget.GridView
+    internal lateinit var mediaSwitch: LinearLayout
+    internal lateinit var mediaPanel: View
+    internal lateinit var mediaGrid: androidx.recyclerview.widget.RecyclerView
+    internal lateinit var mediaStatus: TextView
 
     internal lateinit var recentClipboardRow: LinearLayout
     internal lateinit var recentClipboardChip: AppCompatButton
@@ -152,6 +157,7 @@ class NboardImeService : InputMethodService() {
     internal var isSymbolsSubmenuOpen = false
     internal var isEmojiMode = false
     internal var isEmojiSearchMode = false
+    internal val media = MediaState()
     internal var inlineInputTarget = InlineInputTarget.NONE
 
     internal var leftBottomMode = BottomKeyMode.AI
@@ -184,6 +190,7 @@ class NboardImeService : InputMethodService() {
     internal val learnedWordFrequency = mutableMapOf<String, Int>()
     internal val learnedBigramFrequency = mutableMapOf<String, Int>()
     internal val learnedTrigramFrequency = mutableMapOf<String, Int>()
+    internal var learnedRevision = LearnedWords.revision
     internal var learningDirtyUpdates = 0
     @Volatile
     internal var englishLexicon = Lexicon.empty()
@@ -285,6 +292,7 @@ class NboardImeService : InputMethodService() {
         recentClipboardExpiryJob?.cancel()
         clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
         serviceScope.cancel()
+        mediaDirectory(deleteBefore = Long.MAX_VALUE)
         super.onDestroy()
     }
 
@@ -397,6 +405,7 @@ class NboardImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        reloadEditedLearning()
         captureClipboardPrimary()
         updateSmartTypingBehavior(info)
         reloadTypingSettings()
@@ -423,6 +432,7 @@ class NboardImeService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        savePredictionLearning()
         clearAutofill()
         dismissActivePopup()
         stopAiProcessingAnimations()
@@ -610,6 +620,10 @@ class NboardImeService : InputMethodService() {
         emojiMostUsedRow = root.findViewById(R.id.emojiMostUsedRow)
         emojiSearchInput = root.findViewById(R.id.emojiSearchInput)
         emojiGridScroll = root.findViewById(R.id.emojiGridScroll)
+        mediaSwitch = root.findViewById(R.id.mediaSwitch)
+        mediaPanel = root.findViewById(R.id.mediaPanel)
+        mediaGrid = root.findViewById(R.id.mediaGrid)
+        mediaStatus = root.findViewById(R.id.mediaStatus)
 
         recentClipboardRow = root.findViewById(R.id.recentClipboardRow)
         recentClipboardChip = root.findViewById(R.id.recentClipboardChip)
@@ -776,7 +790,10 @@ class NboardImeService : InputMethodService() {
         emojiSearchInput.showSoftInputOnFocus = false
         emojiSearchInput.setOnClickListener { if (!isEmojiSearchMode) toggleEmojiSearch() }
         emojiSearchPill.setOnClickListener { if (!isEmojiSearchMode) toggleEmojiSearch() }
-        emojiSearchIconButton.setOnClickListener { toggleEmojiSearch() }
+        emojiSearchIconButton.setOnClickListener {
+            if (media.query.isNotEmpty() && !isEmojiSearchMode) submitMediaSearch("") else toggleEmojiSearch()
+        }
+        setupMediaPanel()
 
         bindPressAction(recentClipboardChip) {
             val text = latestClipboardText.orEmpty()
@@ -949,6 +966,8 @@ class NboardImeService : InputMethodService() {
                 submitAiPrompt()
             } else if (isClipboardOpen) {
                 deleteOneCharacter()
+            } else if (media.kind != null && isEmojiSearchMode) {
+                submitMediaSearch()
             } else if (isEmojiMode) {
                 deleteOneCharacter()
             } else {
@@ -1407,8 +1426,10 @@ class NboardImeService : InputMethodService() {
                 }
                 val loc = IntArray(2)
                 view.getLocationOnScreen(loc)
-                val centerX = loc[0] + view.width / 2f
-                val distance = kotlin.math.abs(centerX - rawX)
+                val distance = kotlin.math.hypot(
+                    loc[0] + view.width / 2f - rawX,
+                    loc[1] + view.height / 2f - rawY
+                )
                 if (distance < nearestDistance) {
                     nearestDistance = distance
                     selected = index
@@ -1429,6 +1450,8 @@ class NboardImeService : InputMethodService() {
             view.background = uiDrawable(
                 if (selected) R.drawable.bg_popup_option_selected else R.drawable.bg_popup_option
             )
+            // White text is hard to read on the yellow highlight.
+            (view as? TextView)?.setTextColor(if (selected) Color.BLACK else uiColor(R.color.key_text))
         }
     }
 

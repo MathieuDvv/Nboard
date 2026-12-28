@@ -43,6 +43,13 @@ internal fun NboardImeService.configureSpacebarTouch() {
     var cursorDragEnabled = false
     var cursorModeActive = false
     var baseAlpha = 1f
+    var choosingProfile = false
+    val chooseProfile = Runnable {
+        choosingProfile = true
+        cursorDragEnabled = false
+        performKeyHaptic(spaceButton)
+        showLanguageProfilePopup(spaceButton)
+    }
     val stepPx = dp(SPACEBAR_CURSOR_STEP_DP).toFloat()
     val deadzonePx = dp(SPACEBAR_CURSOR_DEADZONE_DP).toFloat()
 
@@ -61,6 +68,10 @@ internal fun NboardImeService.configureSpacebarTouch() {
                 accumulatedDx = 0f
                 movedCursor = false
                 baseAlpha = touchedView.alpha
+                choosingProfile = false
+                if (cursorDragEnabled && !isEmojiMode) {
+                    touchedView.postDelayed(chooseProfile, ViewConfiguration.getLongPressTimeout().toLong())
+                }
 
                 touchedView.isPressed = true
                 touchedView.alpha = (baseAlpha * KEY_PRESSED_ALPHA).coerceAtLeast(MIN_PRESSED_ALPHA)
@@ -75,7 +86,16 @@ internal fun NboardImeService.configureSpacebarTouch() {
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (cursorDragEnabled) {
+                if (choosingProfile) {
+                    // Over the space bar itself the current profile stays selected.
+                    val session = activeSwipePopupSession
+                    if (event.y < 0f) {
+                        updateSwipePopupSelection(event.rawX, event.rawY)
+                    } else if (session != null) {
+                        session.selectedIndex = session.optionViews.lastIndex
+                        highlightSwipePopupSelection(session.selectedIndex)
+                    }
+                } else if (cursorDragEnabled) {
                     if (!cursorModeActive) {
                         val totalDx = event.rawX - downRawX
                         val totalDy = event.rawY - downRawY
@@ -83,6 +103,7 @@ internal fun NboardImeService.configureSpacebarTouch() {
                             kotlin.math.abs(totalDx) > kotlin.math.abs(totalDy)
                         ) {
                             cursorModeActive = true
+                            touchedView.removeCallbacks(chooseProfile)
                             lastRawX = event.rawX
                             accumulatedDx = 0f
                         }
@@ -116,13 +137,18 @@ internal fun NboardImeService.configureSpacebarTouch() {
                     .setDuration(KEY_RELEASE_ANIM_MS)
                     .start()
 
-                if (!movedCursor) {
+                touchedView.removeCallbacks(chooseProfile)
+                if (choosingProfile) {
+                    commitSelectedSwipePopup()
+                } else if (!movedCursor) {
                     handleSpaceTap()
                 }
                 true
             }
 
             MotionEvent.ACTION_CANCEL -> {
+                touchedView.removeCallbacks(chooseProfile)
+                if (choosingProfile) dismissActivePopup()
                 touchedView.isPressed = false
                 touchedView.alpha = baseAlpha
                 touchedView.animate().cancel()

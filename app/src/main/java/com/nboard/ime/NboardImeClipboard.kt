@@ -323,6 +323,10 @@ internal fun NboardImeService.showClipboardItemActionsPopup(
 }
 
 internal fun NboardImeService.commitRecentClipboardImage(uri: Uri, mimeType: String?): Boolean {
+    return commitImage(uri, mimeType, "Nboard clipboard image")
+}
+
+internal fun NboardImeService.commitImage(uri: Uri, mimeType: String?, title: String): Boolean {
     val inputConnection = currentInputConnection ?: return false
     val info = currentInputEditorInfo ?: return false
     val accepted = androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info)
@@ -332,7 +336,7 @@ internal fun NboardImeService.commitRecentClipboardImage(uri: Uri, mimeType: Str
     }
 
     return try {
-        val description = ClipDescription("Nboard clipboard image", arrayOf(mimeType))
+        val description = ClipDescription(title, arrayOf(mimeType))
         val contentInfo = InputContentInfoCompat(uri, description, null)
         val committed = InputConnectionCompat.commitContent(
             inputConnection,

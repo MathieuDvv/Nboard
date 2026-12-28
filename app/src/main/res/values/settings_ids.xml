@@ -4,6 +4,8 @@
     <item type="id" name="aiProviderValue" />
     <item type="id" name="aiSummary" />
     <item type="id" name="apiKeyRow" />
+    <item type="id" name="klipyKeyRow" />
+    <item type="id" name="klipyKeyValue" />
     <item type="id" name="authorRow" />
     <item type="id" name="autoCapitalizeAfterPunctuationRow" />
     <item type="id" name="autoCapitalizeAfterPunctuationValue" />

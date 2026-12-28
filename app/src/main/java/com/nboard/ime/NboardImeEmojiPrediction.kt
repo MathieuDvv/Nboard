@@ -25,6 +25,10 @@ internal fun NboardImeService.onEmojiChosen(emoji: String) {
 
 internal fun NboardImeService.toggleEmojiSearch() {
     if (!isEmojiMode) return
+    if (media.kind != null && isEmojiSearchMode) {
+        submitMediaSearch()
+        return
+    }
     isEmojiSearchMode = !isEmojiSearchMode
     if (!isEmojiSearchMode) {
         emojiSearchInput.text.clear()
@@ -65,7 +69,7 @@ internal fun NboardImeService.renderEmojiSuggestions() {
         return
     }
     emojiMostUsedRow.removeAllViews()
-    if (!isEmojiSearchMode) {
+    if (!isEmojiSearchMode || media.kind != null) {
         return
     }
 

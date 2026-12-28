@@ -15,6 +15,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.doAfterTextChanged
 import kotlin.math.roundToInt
 
 internal class SettingsPages(private val host: MainActivity) {
@@ -89,18 +90,20 @@ internal class SettingsPages(private val host: MainActivity) {
         setPadding(0, dp(10), dp(12), dp(10))
         setColorFilter(ink)
         interactive()
-        setOnClickListener { show("Nboard") }
+        setOnClickListener { goBack() }
     }
     private val version = label(BuildConfig.VERSION_NAME, 12, muted).apply {
         typeface = Typeface.MONOSPACE
     }
     private val navigation = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = show("Nboard")
+        override fun handleOnBackPressed() = goBack()
     }
     var current = "Nboard"
         private set
     var layouts = true
         private set
+
+    private fun goBack() = show(if (current == LEARNED) "Typing" else "Nboard")
 
     private fun page(name: String, content: LinearLayout.() -> Unit): LinearLayout {
         val body = column()
@@ -119,6 +122,7 @@ internal class SettingsPages(private val host: MainActivity) {
         current = name
         layouts = layoutTab
         val home = name == "Nboard"
+        learnedFilter.text?.clear()
         navigation.isEnabled = !home
         title.text = name
         back.visibility = if (home) View.GONE else View.VISIBLE
@@ -230,6 +234,7 @@ internal class SettingsPages(private val host: MainActivity) {
             group("Suggestions")
             row("Word prediction", R.id.wordPredictionRow, R.id.wordPredictionValue)
             row("Number row", R.id.numberRowSettingRow, R.id.numberRowSettingValue)
+            row("Learned words", detail = "View or forget", destination = LEARNED)
             group("Punctuation")
             row("Add a space after punctuation", R.id.autoSpaceAfterPunctuationRow, R.id.autoSpaceAfterPunctuationValue)
             row("Capitalize after punctuation", R.id.autoCapitalizeAfterPunctuationRow, R.id.autoCapitalizeAfterPunctuationValue)
@@ -238,6 +243,8 @@ internal class SettingsPages(private val host: MainActivity) {
             row("Swipe typing", R.id.swipeTypingRow, R.id.swipeTypingValue)
             row("Show swipe trail", R.id.swipeTrailRow, R.id.swipeTrailValue)
             row("Voice input · hold send", R.id.voiceInputRow, R.id.voiceInputValue)
+            group("GIFs and stickers")
+            row("KLIPY key", R.id.klipyKeyRow, R.id.klipyKeyValue)
         }
         page("Appearance") {
             group("Display")
@@ -292,6 +299,13 @@ internal class SettingsPages(private val host: MainActivity) {
             row("Support Nboard", R.id.koFiButton, detail = "Ko-fi")
         }
         page(KEYBOARD) { addView(catalog) }
+        page(LEARNED) {
+            addView(label("Nboard uses these for suggestions. They never leave this phone.", 14, muted).apply {
+                setPadding(0, dp(10), 0, dp(12))
+            })
+            addView(learnedFilter, fill, dp(48))
+            addView(learned)
+        }
         host.setContentView(root)
         host.onBackPressedDispatcher.addCallback(host, navigation)
     }
@@ -361,8 +375,79 @@ internal class SettingsPages(private val host: MainActivity) {
         refreshCatalog()
     }
 
+    private val learned = column()
+    private val learnedFilter = EditText(host).apply {
+        hint = "Find a word"
+        typeface = sans
+        textSize = 15f
+        isSingleLine = true
+        // Looking a word up must not teach it to the keyboard again.
+        imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
+            android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        background = pill()
+        setTextColor(ink)
+        setHintTextColor(muted)
+        setPadding(dp(18), 0, dp(18), 0)
+        doAfterTextChanged { refreshLearned() }
+    }
+
+    private fun refreshLearned() {
+        if (current != LEARNED) return
+        val all = LearnedWords.load(host)
+        val query = learnedFilter.text.toString().trim().lowercase()
+        val matches = all.filter { query in it }
+        learnedFilter.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        learned.removeAllViews()
+        learned.addView(bar().apply {
+            val count = when {
+                all.isEmpty() -> "Nothing learned yet"
+                matches.isEmpty() -> "No matching words"
+                matches.size > LEARNED_LIMIT -> "$LEARNED_LIMIT most used of ${matches.size} words"
+                matches.size == 1 -> "1 word"
+                else -> "${matches.size} words"
+            }
+            minimumHeight = dp(64)
+            addView(label(count, 13, muted), weight())
+            if (all.isNotEmpty()) addView(choiceChip("Clear all", false).apply {
+                setOnClickListener { confirmClearLearned() }
+            })
+        })
+        for (word in matches.take(LEARNED_LIMIT)) {
+            learned.addView(View(host).apply { setBackgroundColor(rule) }, fill, 1)
+            learned.addView(bar().apply {
+                minimumHeight = dp(52)
+                addView(label(word, 16), weight())
+                addView(label("Forget", 14).apply {
+                    contentDescription = "Forget $word"
+                    gravity = Gravity.CENTER
+                    minimumHeight = dp(48)
+                    setPadding(dp(14), 0, dp(4), 0)
+                    interactive()
+                    setOnClickListener {
+                        LearnedWords.forget(host, word)
+                        refreshLearned()
+                    }
+                })
+            })
+        }
+    }
+
+    private fun confirmClearLearned() {
+        androidx.appcompat.app.AlertDialog.Builder(host)
+            .setTitle("Clear all learned words?")
+            .setMessage("Nboard forgets your words, phrases and refused corrections. This can't be undone.")
+            .setPositiveButton("Clear all") { _, _ ->
+                LearnedWords.clear(host)
+                learnedFilter.text.clear()
+                refreshLearned()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private val catalog = column()
     fun refreshCatalog() {
+        refreshLearned()
         if (current != KEYBOARD) return
         catalog.removeAllViews()
         catalog.addView(bar().apply {
@@ -408,5 +493,7 @@ internal class SettingsPages(private val host: MainActivity) {
 
     private companion object {
         const val KEYBOARD = "Keyboard"
+        const val LEARNED = "Learned words"
+        const val LEARNED_LIMIT = 100
     }
 }
