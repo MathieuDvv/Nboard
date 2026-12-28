@@ -95,6 +95,13 @@ internal class SettingsPages(private val host: MainActivity) {
     private val version = label(BuildConfig.VERSION_NAME, 12, muted).apply {
         typeface = Typeface.MONOSPACE
     }
+    private val support = icon(R.drawable.ic_cup_lucide).apply {
+        contentDescription = "Support Nboard on Ko-fi"
+        setPadding(dp(13), dp(13), dp(13), dp(13))
+        setColorFilter(ink)
+        interactive()
+        setOnClickListener { host.findViewById<View>(R.id.koFiButton).performClick() }
+    }
     private val navigation = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = goBack()
     }
@@ -127,6 +134,7 @@ internal class SettingsPages(private val host: MainActivity) {
         title.text = name
         back.visibility = if (home) View.GONE else View.VISIBLE
         version.visibility = if (home) View.VISIBLE else View.GONE
+        support.visibility = version.visibility
         host.currentFocus?.let {
             host.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(it.windowToken, 0)
             it.clearFocus()
@@ -211,12 +219,7 @@ internal class SettingsPages(private val host: MainActivity) {
             addView(back, dp(44), dp(48))
             addView(title, weight())
             addView(version)
-            addView(label("×", 26).apply {
-                contentDescription = "Close settings"
-                gravity = Gravity.CENTER
-                interactive()
-                setOnClickListener { host.finish() }
-            }, dp(48), dp(48))
+            addView(support, dp(48), dp(48))
         }
         root.addView(header, fill, wrap)
         root.addView(stack, LinearLayout.LayoutParams(fill, 0, 1f))
