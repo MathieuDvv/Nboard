@@ -42,7 +42,7 @@
                 android:padding="7dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_cup_lucide"
-                android:tint="?android:attr/textColorPrimary" />
+                app:tint="?android:attr/textColorPrimary" />
         </LinearLayout>
 
         <EditText
@@ -79,7 +79,7 @@
                 android:layout_height="16dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_globe_lucide"
-                android:tint="?android:attr/textColorSecondary" />
+                app:tint="?android:attr/textColorSecondary" />
 
             <TextView
                 android:id="@+id/uploadedLayoutNoticeText"
@@ -89,7 +89,7 @@
                 android:layout_weight="1"
                 android:fontFamily="@font/inter_variable"
                 android:lineSpacingExtra="1sp"
-                android:text="Custom layout active. Word prediction and autocorrect still use English/French only; only the layout changed."
+                android:text="Custom layout active. Typing language is configured separately."
                 android:textColor="?android:attr/textColorSecondary"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -136,14 +136,14 @@
                     android:layout_height="17dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_wrench_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/replayOnboardingRow"
@@ -170,7 +170,7 @@
                     android:layout_height="17dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_rotate_ccw_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
         </LinearLayout>
 
@@ -226,14 +226,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/languageProfilesRow"
@@ -280,7 +280,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/keyboardRow"
@@ -317,14 +317,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <!-- More layout here link -->
             <LinearLayout
@@ -352,14 +352,89 @@
                     android:layout_height="17dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_external_link_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
+
+            <LinearLayout
+                android:id="@+id/downloadLayouts"
+                android:layout_width="match_parent"
+                android:layout_height="60dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/inter_variable"
+                    android:text="Download layouts"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:fontFamily="@font/inter_variable"
+                    android:text="Community"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="13sp" />
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_arrow_down_lucide"
+                    app:tint="?android:attr/textColorPrimary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/downloadLanguages"
+                android:layout_width="match_parent"
+                android:layout_height="60dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/inter_variable"
+                    android:text="Typing languages"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:fontFamily="@font/inter_variable"
+                    android:id="@+id/packLanguageValue"
+                    android:text="Offline"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="13sp" />
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_arrow_down_lucide"
+                    app:tint="?android:attr/textColorPrimary" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/importLayoutPackRow"
@@ -395,14 +470,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_arrow_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/deleteLayoutPackRow"
@@ -439,7 +514,7 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_trash_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
         </LinearLayout>
@@ -496,14 +571,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/autoSpaceAfterPunctuationRow"
@@ -540,14 +615,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/autoCapitalizeAfterPunctuationRow"
@@ -584,14 +659,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/returnToLettersAfterNumberSpaceRow"
@@ -628,7 +703,7 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
         </LinearLayout>
 
@@ -705,14 +780,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/swipeTypingRow"
@@ -749,7 +824,7 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
@@ -757,7 +832,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary"
+                android:background="?attr/colorKeyText"
                 android:visibility="gone" />
 
             <LinearLayout
@@ -796,14 +871,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/voiceInputRow"
@@ -840,7 +915,7 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
         </LinearLayout>
 
@@ -903,7 +978,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/leftKeyModesRow"
@@ -940,14 +1015,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/rightKeyModesRow"
@@ -984,7 +1059,7 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
         </LinearLayout>
 
@@ -1047,7 +1122,7 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:alpha="0.2"
-            android:background="?android:attr/textColorPrimary" />
+            android:background="?attr/colorKeyText" />
 
         <LinearLayout
             android:id="@+id/geminiModelRow"
@@ -1076,7 +1151,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:fontFamily="@font/inter_variable"
-                android:text="Gemini 3.6 Flash"
+                android:text="Gemini 3.8 Flash"
                 android:textColor="?android:attr/textColorPrimary"
                 android:textSize="15sp" />
 
@@ -1093,7 +1168,7 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:alpha="0.2"
-            android:background="?android:attr/textColorPrimary" />
+            android:background="?attr/colorKeyText" />
 
         <LinearLayout
             android:id="@+id/apiKeyRow"
@@ -1178,14 +1253,14 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/fontRow"
@@ -1222,7 +1297,7 @@
                     android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
         </LinearLayout>
 
@@ -1268,14 +1343,14 @@
                     android:layout_height="17dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_external_link_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:alpha="0.2"
-                android:background="?android:attr/textColorPrimary" />
+                android:background="?attr/colorKeyText" />
 
             <LinearLayout
                 android:id="@+id/authorRow"
@@ -1302,7 +1377,7 @@
                     android:layout_height="17dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_external_link_lucide"
-                    android:tint="?android:attr/textColorPrimary" />
+                    app:tint="?android:attr/textColorPrimary" />
             </LinearLayout>
         </LinearLayout>
 

@@ -83,7 +83,8 @@ class AiClientTest {
             assertEquals("Fixed text", result.getOrThrow())
             val request = server.takeRequest()
             assertTrue(request.path.orEmpty().contains("/models/gemini-3.6-flash:generateContent"))
-            assertTrue(request.path.orEmpty().contains("key=gemini-key"))
+            assertEquals("gemini-key", request.getHeader("x-goog-api-key"))
+            assertTrue(!request.path.orEmpty().contains("gemini-key"))
             val body = JSONObject(request.body.readUtf8())
             assertFalse(body.getJSONObject("generationConfig").has("temperature"))
             assertEquals("Fix me", body.getJSONArray("contents")
@@ -119,8 +120,29 @@ class AiClientTest {
             assertEquals("Bearer provider-key", request.getHeader("Authorization"))
             val body = JSONObject(request.body.readUtf8())
             assertEquals("custom-model", body.getString("model"))
+            assertEquals(256, body.getInt("max_tokens"))
             assertEquals("system", body.getJSONArray("messages").getJSONObject(0).getString("role"))
             assertEquals("user", body.getJSONArray("messages").getJSONObject(1).getString("role"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun gpt5UsesCompletionBudget() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"OK"}}]}"""))
+        server.start()
+        try {
+            val client = OpenAiCompatibleClient(
+                baseUrl = server.url("/v1").toString(),
+                model = "gpt-5-mini",
+                apiKey = "test-key"
+            )
+            assertEquals("OK", client.generateText("Test").getOrThrow())
+            val body = JSONObject(server.takeRequest().body.readUtf8())
+            assertEquals(2048, body.getInt("max_completion_tokens"))
+            assertTrue(!body.has("max_tokens"))
         } finally {
             server.shutdown()
         }

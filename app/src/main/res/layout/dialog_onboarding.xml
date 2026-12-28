@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_settings_card"
@@ -35,7 +36,7 @@
             android:layout_height="match_parent"
             android:contentDescription="@null"
             android:src="@drawable/ic_ai_custom"
-            android:tint="@color/ai_text" />
+            app:tint="@color/ai_text" />
     </FrameLayout>
 
     <TextView

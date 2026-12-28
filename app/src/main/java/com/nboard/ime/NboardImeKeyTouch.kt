@@ -240,7 +240,7 @@ internal fun NboardImeService.configureKeyTouch(
                     longPressRunnable = Runnable {
                         longPressTriggered = true
                         swipeActiveForThisPointer = false
-                        cancelSwipeTyping()
+                        if (activeSwipeTypingSession?.ownerView === touchedView) cancelSwipeTyping()
                         longPressAction.invoke(touchedView, currentRawX, currentRawY)
                     }
                     val longPressDelay = minOf(
@@ -257,7 +257,7 @@ internal fun NboardImeService.configureKeyTouch(
             MotionEvent.ACTION_MOVE -> {
                 currentRawX = event.rawX
                 currentRawY = event.rawY
-                if (swipeActiveForThisPointer) {
+                if (swipeActiveForThisPointer && activeSwipeTypingSession?.ownerView === touchedView) {
                     val isSwipingNow = updateSwipeTyping(currentRawX, currentRawY)
                     if (isSwipingNow) {
                         longPressRunnable?.let { touchedView.removeCallbacks(it) }
@@ -295,7 +295,7 @@ internal fun NboardImeService.configureKeyTouch(
                 longPressRunnable?.let { touchedView.removeCallbacks(it) }
                 longPressRunnable = null
 
-                if (swipeActiveForThisPointer && !longPressTriggered) {
+                if (swipeActiveForThisPointer && !longPressTriggered && activeSwipeTypingSession?.ownerView === touchedView) {
                     swipeActiveForThisPointer = false
                     updateSwipeTyping(event.rawX, event.rawY)
                     if (finishSwipeTypingAndCommit()) {
@@ -335,7 +335,7 @@ internal fun NboardImeService.configureKeyTouch(
                 repeatRunnable = null
                 longPressRunnable?.let { touchedView.removeCallbacks(it) }
                 longPressRunnable = null
-                if (swipeActiveForThisPointer) {
+                if (swipeActiveForThisPointer && activeSwipeTypingSession?.ownerView === touchedView) {
                     swipeActiveForThisPointer = false
                     cancelSwipeTyping()
                 }

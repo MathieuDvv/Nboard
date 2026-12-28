@@ -247,6 +247,7 @@ internal fun NboardImeService.savePredictionLearning(force: Boolean = false) {
 }
 
 internal fun NboardImeService.learnPredictionFromContext(inputConnection: InputConnection) {
+    if (!allowWordAssistance()) return
     val beforeCursor = inputConnection
         .getTextBeforeCursor(LEARNING_CONTEXT_WINDOW, 0)
         ?.toString()
@@ -274,6 +275,7 @@ internal fun NboardImeService.learnPredictionFromContext(inputConnection: InputC
 }
 
 internal fun NboardImeService.recordLearnedTransition(previous: String?, current: String, boost: Int) {
+    if (!allowWordAssistance()) return
     val normalizedCurrent = normalizeWord(current)
     if (normalizedCurrent.length < 2) {
         return
@@ -290,6 +292,7 @@ internal fun NboardImeService.recordLearnedTransition(previous: String?, current
 }
 
 internal fun NboardImeService.recordLearnedTrigram(previous2: String?, previous1: String?, current: String, boost: Int) {
+    if (!allowWordAssistance()) return
     val normalizedCurrent = normalizeWord(current)
     if (normalizedCurrent.length < 2) {
         return

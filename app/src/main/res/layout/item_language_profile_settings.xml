@@ -40,7 +40,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileNameRow"
@@ -87,7 +87,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileLayoutRow"
@@ -134,7 +134,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileLanguageRow"
@@ -178,7 +178,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileLeftKeysRow"
@@ -225,7 +225,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileRightKeysRow"

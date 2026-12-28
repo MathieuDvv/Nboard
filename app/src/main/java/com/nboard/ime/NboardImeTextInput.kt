@@ -61,6 +61,10 @@ internal fun NboardImeService.consumeOneShotShiftIfNeeded(committedText: String)
 }
 
 internal fun NboardImeService.refreshAutoShiftFromContext() {
+    if (isPasswordInputType(currentInputEditorInfo?.inputType ?: 0)) {
+        isAutoShiftEnabled = false
+        return
+    }
     if (manualShiftMode != ShiftMode.OFF || isNumbersMode || isEmojiMode || isClipboardOpen || isAiMode) {
         isAutoShiftEnabled = false
         return
@@ -257,12 +261,15 @@ internal fun NboardImeService.commitKeyText(text: String) {
     inputConnection.beginBatchEdit()
     try {
         if (text.length == 1 && AUTOCORRECT_TRIGGER_DELIMITERS.contains(text[0])) {
-            autoCorrection = applyAutoCorrectionBeforeDelimiter(inputConnection)
+            if (!hasSelection && nextChar?.let(::isWordChar) != true) {
+                autoCorrection = applyAutoCorrectionBeforeDelimiter(inputConnection)
+            }
         }
 
         inputConnection.commitText(text, 1)
         if (committedChar != null &&
             !hasSelection &&
+            !isPasswordInputType(currentInputEditorInfo?.inputType ?: 0) &&
             autoSpaceAfterPunctuationEnabled &&
             smartTypingBehavior.shouldAutoSpaceAfterChar(
                 char = committedChar,

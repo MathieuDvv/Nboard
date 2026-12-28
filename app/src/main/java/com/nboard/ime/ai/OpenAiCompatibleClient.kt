@@ -48,7 +48,13 @@ class OpenAiCompatibleClient(
         val requestJson = JSONObject()
             .put("model", model.trim())
             .put("messages", messages)
-            .put("max_tokens", 256)
+            .apply {
+                if (baseUrl.trim().trimEnd('/') == "https://api.openai.com/v1" || model.startsWith("gpt-5")) {
+                    put("max_completion_tokens", 2048)
+                } else {
+                    put("max_tokens", 256)
+                }
+            }
 
         val request = Request.Builder()
             .url("${baseUrl.trim().trimEnd('/')}/chat/completions")

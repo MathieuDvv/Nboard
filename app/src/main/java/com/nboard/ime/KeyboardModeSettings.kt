@@ -51,25 +51,29 @@ enum class AiProvider(val value: String) {
 }
 
 enum class GeminiModel(val modelId: String, val displayName: String) {
+    GEMINI_3_8_FLASH("gemini-3.8-flash", "Gemini 3.8 Flash"),
     GEMINI_3_6_FLASH("gemini-3.6-flash", "Gemini 3.6 Flash"),
     GEMINI_3_5_FLASH("gemini-3.5-flash", "Gemini 3.5 Flash"),
     GEMINI_3_5_FLASH_LITE("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite");
 
     companion object {
         fun fromId(raw: String?): GeminiModel {
-            return entries.firstOrNull { it.modelId == raw } ?: GEMINI_3_6_FLASH
+            return entries.firstOrNull { it.modelId == raw } ?: GEMINI_3_8_FLASH
         }
     }
 }
 
 enum class AnthropicModel(val modelId: String, val displayName: String) {
+    CLAUDE_SONNET_5_6("claude-sonnet-5-6", "Claude Sonnet 5.6"),
+    CLAUDE_HAIKU_5_5("claude-haiku-5-5", "Claude Haiku 5.5"),
+    CLAUDE_OPUS_5_6("claude-opus-5-6", "Claude Opus 5.6"),
     CLAUDE_SONNET_5("claude-sonnet-5", "Claude Sonnet 5"),
     CLAUDE_HAIKU_4_5("claude-haiku-4-5", "Claude Haiku 4.5"),
     CLAUDE_OPUS_5("claude-opus-5", "Claude Opus 5");
 
     companion object {
         fun fromId(raw: String?): AnthropicModel {
-            return entries.firstOrNull { it.modelId == raw } ?: CLAUDE_SONNET_5
+            return entries.firstOrNull { it.modelId == raw } ?: CLAUDE_SONNET_5_6
         }
     }
 }
@@ -371,7 +375,7 @@ object KeyboardModeSettings {
 
     fun loadGeminiModel(context: Context): GeminiModel {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_GEMINI_MODEL, GeminiModel.GEMINI_3_6_FLASH.modelId)
+            .getString(KEY_GEMINI_MODEL, GeminiModel.GEMINI_3_8_FLASH.modelId)
         return GeminiModel.fromId(raw)
     }
 
@@ -384,7 +388,7 @@ object KeyboardModeSettings {
 
     fun loadAnthropicModel(context: Context): AnthropicModel {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_ANTHROPIC_MODEL, AnthropicModel.CLAUDE_SONNET_5.modelId)
+            .getString(KEY_ANTHROPIC_MODEL, AnthropicModel.CLAUDE_SONNET_5_6.modelId)
         return AnthropicModel.fromId(raw)
     }
 

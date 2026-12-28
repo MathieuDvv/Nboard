@@ -164,6 +164,10 @@ class NboardImeService : InputMethodService() {
     internal var leftBottomModeOptions = listOf(BottomKeyMode.AI, BottomKeyMode.EMOJI)
     internal var rightBottomModeOptions = listOf(BottomKeyMode.CLIPBOARD, BottomKeyMode.EMOJI)
     internal var activeLayoutPack = LayoutPackManager.defaultPack()
+    internal var modelKey: String? = null
+    internal var modelJob: Job? = null
+    internal var tinyModel: TinyWordModel? = null
+    internal var externalLanguage = false
     internal var keyboardLanguageMode = KeyboardLanguageMode.FRENCH
     private var keyboardFontMode = KeyboardFontMode.INTER
     private var appThemeMode = AppThemeMode.SYSTEM
@@ -204,6 +208,9 @@ class NboardImeService : InputMethodService() {
     internal var voiceGlowAnimator: ValueAnimator? = null
     internal var voiceActionPulseAnimator: ValueAnimator? = null
     internal var voiceActionPulseForStopping = false
+    internal var clipboardGeneration = 0L
+    internal var clipboardIdentity: Triple<Long?, Uri?, String?>? = null
+    internal val imageHistory = mutableListOf<Pair<Uri, Bitmap>>()
     internal var latestClipboardText: String? = null
     internal var latestClipboardImageUri: Uri? = null
     internal var latestClipboardImageMimeType: String? = null
@@ -263,6 +270,7 @@ class NboardImeService : InputMethodService() {
             getSystemService(VIBRATOR_SERVICE) as? Vibrator
         }
 
+        java.io.File(cacheDir, "clipboard-images").listFiles()?.forEach { it.delete() }
         clipboardManager = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
         clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
         captureClipboardPrimary()
@@ -305,8 +313,69 @@ class NboardImeService : InputMethodService() {
         }
     }
 
+    private var autofillGeneration = 0
+
+    internal fun showingAutofill(): Boolean =
+        ::keyboardRoot.isInitialized && keyboardRoot.findViewById<LinearLayout>(R.id.autofillItems).childCount > 0 &&
+            !isClipboardOpen && !isEmojiMode && !isAiMode
+
+    private fun clearAutofill() {
+        autofillGeneration++
+        if (!::keyboardRoot.isInitialized) return
+        keyboardRoot.findViewById<LinearLayout>(R.id.autofillItems).removeAllViews()
+        keyboardRoot.findViewById<View>(R.id.autofillStrip).visibility = View.GONE
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: android.os.Bundle): android.view.inputmethod.InlineSuggestionsRequest {
+        val style = androidx.autofill.inline.UiVersions.newStylesBuilder()
+            .addStyle(androidx.autofill.inline.v1.InlineSuggestionUi.newStyleBuilder().build()).build()
+        val spec = android.widget.inline.InlinePresentationSpec.Builder(
+            android.util.Size(dp(40), dp(40)), android.util.Size(dp(280), dp(40))
+        ).setStyle(style).build()
+        return android.view.inputmethod.InlineSuggestionsRequest.Builder(listOf(spec))
+            .setMaxSuggestionCount(6).build()
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    override fun onInlineSuggestionsResponse(response: android.view.inputmethod.InlineSuggestionsResponse): Boolean {
+        clearAutofill()
+        if (!::keyboardRoot.isInitialized || !isAiModeButtonInitialized()) return false
+        val generation = autofillGeneration
+        val items = keyboardRoot.findViewById<LinearLayout>(R.id.autofillItems)
+        refreshUi()
+        // The provider owns each surface and handles selection. Never read credentials.
+        response.inlineSuggestions.forEachIndexed { index, suggestion ->
+            try {
+                suggestion.inflate(this, android.util.Size(-2, dp(40)), mainExecutor) { chip ->
+                    if (generation == autofillGeneration && chip != null && items.isAttachedToWindow) {
+                        chip.tag = index
+                        var position = 0
+                        while (position < items.childCount && (items.getChildAt(position).tag as Int) < index) position++
+                        items.addView(chip, position, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(6) })
+                        refreshUi()
+                    }
+                }
+            } catch (_: RuntimeException) {
+                // A provider can invalidate a surface during a focus change.
+            }
+        }
+        return true
+    }
+
+    override fun onFinishInput() {
+        clearAutofill()
+        super.onFinishInput()
+    }
+
     override fun onStartInput(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInput(editorInfo, restarting)
+        clearAutofill()
+        if (isPasswordInputType(editorInfo?.inputType ?: 0)) {
+            isClipboardOpen = false
+            isEmojiMode = false
+            isAiMode = false
+        }
         manualShiftMode = ShiftMode.OFF
         isAutoShiftEnabled = true
         lastShiftTapAtMs = 0L
@@ -328,6 +397,7 @@ class NboardImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        captureClipboardPrimary()
         updateSmartTypingBehavior(info)
         reloadTypingSettings()
         reloadBottomModesFromSettings()
@@ -353,6 +423,7 @@ class NboardImeService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        clearAutofill()
         dismissActivePopup()
         stopAiProcessingAnimations()
         stopVoiceInput(forceCancel = true)
@@ -388,6 +459,7 @@ class NboardImeService : InputMethodService() {
         appThemeMode = KeyboardModeSettings.loadThemeMode(this)
         activeLayoutPack = LayoutPackManager.resolveActive(this)
         keyboardLanguageMode = KeyboardModeSettings.loadLanguageMode(this)
+        reloadWordModel()
         if (::autoCorrectEngine.isInitialized) {
             autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
         }
@@ -943,6 +1015,7 @@ class NboardImeService : InputMethodService() {
 
     internal fun renderKeyRows() {
         isNumberRowEnabled = KeyboardModeSettings.loadNumberRowEnabled(this)
+        keyboardRoot.findViewById<KeyboardBody>(R.id.keyboardBody).numberRow = isNumberRowEnabled
         dismissActivePopup()
         activeSwipeTypingSession = null
         swipeLetterKeyByView.clear()
@@ -1029,7 +1102,7 @@ class NboardImeService : InputMethodService() {
 
         row2.translationX = 0f
         addTextKeys(row1, alphaRow1, shiftAware = true, topNumberVariants = topNumberVariants)
-        if (isQwertyLayoutActive()) {
+        if (isQwertyLayoutActive() && alphaRow2.size < alphaRow1.size) {
             val insetPx = resolveQwertySecondRowInsetPx()
             addRowInsetSpacer(row2, insetPx, addTrailingGap = true)
             addTextKeys(row2, alphaRow2, shiftAware = true, includeEndSpacing = true)
@@ -1109,12 +1182,6 @@ class NboardImeService : InputMethodService() {
                 forcedVariant = forcedTopVariant,
                 allowForcedDigitVariant = !isNumberRowEnabled
             )
-            val keyTapOnDown = when {
-                longPress != null -> false
-                swipeTypingEnabled && swipeToken != null -> false
-                else -> true
-            }
-
             val keyView = addSpecialKey(
                 row = row,
                 label = displayLabel,
@@ -1124,7 +1191,7 @@ class NboardImeService : InputMethodService() {
                 weight = keyWeight,
                 longPressAction = longPress,
                 swipeToken = swipeToken,
-                tapOnDown = keyTapOnDown,
+                tapOnDown = false,
                 isLast = isLast
             ) {
                 val committed = if (shiftAware && isShiftActive()) {

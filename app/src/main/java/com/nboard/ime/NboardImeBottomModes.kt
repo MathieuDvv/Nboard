@@ -68,6 +68,7 @@ internal fun NboardImeService.switchQuickLanguageProfile() {
     KeyboardModeSettings.switchLanguageProfile(this)
     activeLayoutPack = LayoutPackManager.resolveActive(this)
     keyboardLanguageMode = KeyboardModeSettings.loadLanguageMode(this)
+    reloadWordModel()
     predictionRenderCache = null
     hasPredictionSuggestions = false
     pendingAutoCorrection = null
@@ -132,6 +133,7 @@ internal fun NboardImeService.refreshUi() {
     setVisibleAnimated(aiPromptRow, isAiMode)
     setVisibleAnimated(clipboardPanel, isClipboardOpen && !isEmojiMode)
     setVisibleAnimated(emojiPanel, isEmojiMode)
+    keyboardRoot.findViewById<View>(R.id.autofillStrip).isVisible = showingAutofill()
     setVisibleAnimated(recentClipboardRow, shouldShowRecentClipboardRow())
     setVisibleAnimated(predictionRow, shouldShowPredictionRow() && hasPredictionSuggestions)
     setVisibleAnimated(keyRowsContainer, !isClipboardOpen && (!isEmojiMode || isEmojiSearchMode))
@@ -386,15 +388,8 @@ internal fun NboardImeService.setVisibleAnimated(view: View, visible: Boolean) {
             return
         }
         view.animate().cancel()
-        view.animate()
-            .alpha(0f)
-            .translationY(dp(4).toFloat())
-            .setDuration(90L)
-            .withEndAction {
-                view.isVisible = false
-                view.alpha = 1f
-                view.translationY = 0f
-            }
-            .start()
+        view.isVisible = false
+        view.alpha = 1f
+        view.translationY = 0f
     }
 }

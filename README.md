@@ -1,6 +1,6 @@
 # Nboard
 
-![Version](https://img.shields.io/badge/version-1.5.1-yellow)
+![Version](https://img.shields.io/badge/version-1.6.0-yellow)
 ![Android](https://img.shields.io/badge/android-8.0%2B%20(API%2026)-grey)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-lightgrey)
 
@@ -30,7 +30,7 @@ Built for Nothing Phone users who wanted a keyboard matching their device's mini
 
 ## Project Status
 
-Nboard is **feature-complete** and returns to maintenance mode after the v1.5.0 community celebration release.
+**1.6.0 · New Year 2027** brings offline typing packs, community layout downloads, inline password-manager suggestions and a stable keyboard height. The project remains in maintenance mode.
 
 I built this keyboard to solve my own problem: wanting a Nothing-inspired keyboard with AI tools. It works great, and I use it daily.
 
@@ -77,6 +77,14 @@ If you want additional features, fork it! It's open source (AGPL-3.0) for exactl
 - Word prediction *(experimental)*
 
 These features are currently in beta and may have occasional issues.
+
+## Layouts and typing languages
+
+In **Settings → Layout packs → Download layouts**, choose Arabic, German QWERTZ, Hindi Inscript, Japanese Romaji, Chinese Pinyin or Russian. Tap **Download & use** to activate the layout. Spanish QWERTY with ñ is built in. Pinyin and Romaji are key arrangements without character conversion.
+
+Use **Typing languages** to select Arabic, German, Italian, Portuguese or Spanish for the current profile. Tap an installed pack to use or remove it. Select **Built-in languages** to return to French, English, both or disabled correction. The optional language replaces the profile's built-in dictionary while selected. Swipe recognition and contextual bigrams are for the built-in languages.
+
+Downloads come from pinned GitHub revisions and are checked with SHA-256. No typed text is sent to download a pack. The optional frequency lists come from [Hermit Dave’s FrequencyWords](https://github.com/hermitdave/FrequencyWords/tree/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018), based on OpenSubtitles 2018 and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Files are stored unchanged. The keyboard indexes up to 12,000 common words in memory.
 
 ## Layout Pack Import (XML)
 
@@ -130,7 +138,7 @@ In the `Community Layouts/` folder, you will also find layouts contributed by th
 
 ## Language Support and APK Size
 
-Nboard currently focuses on **French** and **English**.
+The APK includes **French** and **English**. Optional typing packs work offline after installation.
 
 - **French** is first-class because I am French, the app is used by French users, and it supports **AZERTY** workflows.
 - **English** is included because it is the most widely used language and improves everyday compatibility.
@@ -157,7 +165,7 @@ If you want to support Nboard development:
 3. Install on device:
 
 ```bash
-adb install -r path/to/NBoard-v1.5.1-release.apk
+adb install -r path/to/NBoard-v1.6.0-release.apk
 ```
 
 4. On Android, enable **Nboard** in keyboard settings.
@@ -169,7 +177,7 @@ Minimum Android version: **Android 8.0 (API 26)**.
 
 ### Requirements
 
-- Android Studio or Android SDK + JDK 17
+- Android SDK 36, Build Tools 35.0.0 and JDK 17 or 21
 - `adb` available in PATH
 - Android 8.0+ target device/emulator (API 26+)
 
@@ -238,13 +246,13 @@ Nboard sends requests to `<base URL>/chat/completions`.
 ## Privacy & Security
 
 - AI features require internet access and send prompt text to the provider selected in settings.
-- Clipboard history is stored locally on device.
+- Text history stays local. Clips marked sensitive by Android are skipped. The clipboard panel holds up to four cached images of up to 16 MiB each. Removing an image deletes the cached copy. Restarting the keyboard service clears the image cache.
+- Android 11+ password managers can display inline suggestions in compatible apps. Enable your autofill provider in Android settings. Password fields skip word prediction, typing corrections and learning.
 - No telemetry or usage tracking is implemented.
 - Nboard is open source, so behavior is fully auditable.
 
 ## Future updates (Not planned yet)
 
-- Password autofill (AutofillManager integration)
 - GIF search
 
 ## Contributing & Feedback

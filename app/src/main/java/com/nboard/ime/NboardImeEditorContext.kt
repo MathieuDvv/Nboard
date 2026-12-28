@@ -102,7 +102,7 @@ internal fun NboardImeService.isAiAllowedInCurrentContext(): Boolean {
     return !isPasswordInputType(currentInputEditorInfo?.inputType ?: 0)
 }
 
-internal fun NboardImeService.isPasswordInputType(inputType: Int): Boolean {
+internal fun isPasswordInputType(inputType: Int): Boolean {
     val inputClass = inputType and InputType.TYPE_MASK_CLASS
     val variation = inputType and InputType.TYPE_MASK_VARIATION
 
@@ -114,4 +114,20 @@ internal fun NboardImeService.isPasswordInputType(inputType: Int): Boolean {
         variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
 
     return textPassword || numberPassword
+}
+
+internal fun NboardImeService.privateEditor(): Boolean {
+    val info = currentInputEditorInfo ?: return true
+    return isPasswordInputType(info.inputType) ||
+        info.imeOptions and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+}
+
+internal fun NboardImeService.allowWordAssistance(): Boolean {
+    val type = currentInputEditorInfo?.inputType ?: return false
+    return !privateEditor() && type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+        type and (InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_AUTO_COMPLETE) == 0 &&
+        type and InputType.TYPE_MASK_VARIATION !in listOf(
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_URI
+        )
 }

@@ -39,7 +39,7 @@ class GeminiClient(
         systemInstruction: String?,
         outputCharLimit: Int
     ): Result<String> {
-        val url = "${endpointBaseUrl.trimEnd('/')}/models/$model:generateContent?key=$apiKey"
+        val url = "${endpointBaseUrl.trimEnd('/')}/models/$model:generateContent"
         val requestJson = JSONObject()
             .put(
                 "contents",
@@ -72,6 +72,7 @@ class GeminiClient(
 
         val request = Request.Builder()
             .url(url)
+            .header("x-goog-api-key", apiKey.trim())
             .post(requestBody)
             .build()
 

@@ -1,6 +1,10 @@
 package com.nboard.ime
 
 import android.Manifest
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -140,6 +144,8 @@ class MainActivity : AppCompatActivity() {
             openLink("https://github.com/MathieuDvv/Nboard/tree/main/Community%20Layouts")
         }
 
+        findViewById<View>(R.id.downloadLayouts).setOnClickListener { showCatalog(true) }
+        findViewById<View>(R.id.downloadLanguages).setOnClickListener { showCatalog(false) }
         findViewById<View>(R.id.importLayoutPackRow).setOnClickListener {
             launchLayoutPackImportPicker()
         }
@@ -294,6 +300,70 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun showCatalog(layouts: Boolean) {
+        val packs = if (layouts) PackCatalog.layouts else PackCatalog.languages
+        val installed = LayoutPackManager.listInstalled(this).map { it.id }
+        val active = if (layouts) LayoutPackManager.resolveActive(this).id else PackCatalog.active(this)?.id
+        val labels = packs.map { pack ->
+            val state = when {
+                pack.id == active -> "Active"
+                if (layouts) pack.id in installed else pack.file(this).isFile -> "Installed"
+                else -> "Download"
+            }
+            "${pack.name}  ·  $state"
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (layouts) "Community layouts" else "Offline typing languages")
+            .setItems(labels.toTypedArray()) { _, index ->
+                val pack = packs[index]
+                val local = if (layouts) pack.id in installed else pack.file(this).isFile
+                val message = when {
+                    layouts -> "Use this key arrangement with your current typing language."
+                    local -> "Use this dictionary for suggestions and correction in the active profile."
+                    else -> "Download up to 1 MB from GitHub for offline suggestions and correction in this profile. Data by Hermit Dave, FrequencyWords (OpenSubtitles 2018), CC BY-SA 4.0."
+                }
+                val dialog = AlertDialog.Builder(this).setTitle(pack.name).setMessage(message)
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton(if (local) "Use" else "Download & use") { _, _ ->
+                        installPack(pack, layouts, local)
+                    }
+                if (!layouts && local) dialog.setNeutralButton("Remove") { _, _ ->
+                    if (pack.file(this).delete()) {
+                        if (active == pack.id) PackCatalog.select(this, null)
+                        refreshValues()
+                    }
+                }
+                dialog.show()
+            }
+            .apply {
+                if (!layouts) setNeutralButton("Built-in languages") { _, _ -> showLanguageDialog() }
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun installPack(pack: Pack, layouts: Boolean, local: Boolean) {
+        val progress = AlertDialog.Builder(this).setMessage("Setting up ${pack.name}…")
+            .setCancelable(false).show()
+        lifecycleScope.launch {
+            try {
+                if (!local) withContext(Dispatchers.IO) { PackCatalog.install(applicationContext, pack) }
+                if (layouts) {
+                    check(LayoutPackManager.setActive(this@MainActivity, pack.id))
+                } else {
+                    PackCatalog.select(this@MainActivity, pack)
+                }
+                refreshValues()
+                Toast.makeText(this@MainActivity, "${pack.name} active", Toast.LENGTH_SHORT).show()
+            } catch (error: java.util.concurrent.CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                Toast.makeText(this@MainActivity, "Could not install ${pack.name}. Check your connection and retry.", Toast.LENGTH_LONG).show()
+            } finally {
+                progress.dismiss()
+            }
+        }
+    }
+
     private fun launchLayoutPackImportPicker() {
         importLayoutPackLauncher.launch(arrayOf("text/xml", "application/xml", "*/*"))
     }
@@ -342,6 +412,7 @@ class MainActivity : AppCompatActivity() {
                     3 -> KeyboardLanguageMode.DISABLED
                     else -> KeyboardLanguageMode.FRENCH
                 }
+                PackCatalog.select(this, null)
                 KeyboardModeSettings.saveLanguageMode(this, mode)
                 refreshValues()
                 dialog.dismiss()
@@ -868,7 +939,9 @@ class MainActivity : AppCompatActivity() {
             AiProvider.OPENAI_COMPATIBLE -> KeyboardModeSettings.loadOpenAiApiKey(this)
         }
         statusText.text = maskApiKeyForDisplay(configuredKey)
-        languageValue.text = when (KeyboardModeSettings.loadLanguageMode(this)) {
+        val packLanguage = PackCatalog.active(this)?.name
+        findViewById<TextView>(R.id.packLanguageValue).text = packLanguage ?: "Built-in"
+        languageValue.text = packLanguage ?: when (KeyboardModeSettings.loadLanguageMode(this)) {
             KeyboardLanguageMode.FRENCH -> "French"
             KeyboardLanguageMode.ENGLISH -> "English"
             KeyboardLanguageMode.BOTH -> "French + English"
@@ -882,7 +955,7 @@ class MainActivity : AppCompatActivity() {
         uploadedLayoutNoticeCard.visibility = if (hasImportedActiveLayout) View.VISIBLE else View.GONE
         if (hasImportedActiveLayout) {
             uploadedLayoutNoticeText.text =
-                "Custom layout active (${activeLayoutPack.displayName}). Word prediction and autocorrect still use English/French only; only the layout changed."
+                "Custom layout active (${activeLayoutPack.displayName}). Typing language is configured separately."
         }
         numberRowSettingValue.text = if (KeyboardModeSettings.loadNumberRowEnabled(this)) {
             "Enabled"

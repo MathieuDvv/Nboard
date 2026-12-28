@@ -322,10 +322,14 @@ internal fun NboardImeService.renderPredictionRow() {
     val sentenceContext = extractPredictionSentenceContext(beforeCursor)
     val fragment = extractCurrentWordFragment(beforeCursor)
     val normalizedFragment = normalizeWord(fragment)
-    val contextLanguage = detectContextLanguage(sentenceContext.ifBlank { beforeCursor })
+    val contextLanguage = if (externalLanguage) null else detectContextLanguage(sentenceContext.ifBlank { beforeCursor })
     val previousWord = extractPreviousWordForPrediction(sentenceContext, fragment)
 
-    val bigramPredictions = if (isBigramPredictorInitialized()) {
+    val completions = tinyModel?.complete(normalizedFragment).orEmpty()
+    val repair = tinyModel?.correction(normalizedFragment)?.takeUnless {
+        isCorrectionSuppressed(normalizedFragment, it) || (!externalLanguage && isKnownWord(normalizedFragment))
+    }
+    val bigramPredictions = if (!externalLanguage && isBigramPredictorInitialized()) {
         bigramPredictor.predictWords(
             currentInput = normalizedFragment,
             previousWord = previousWord
@@ -334,7 +338,7 @@ internal fun NboardImeService.renderPredictionRow() {
         emptyList()
     }
 
-    val localPredictions = mergePrimaryPredictionCandidates(
+    val localPredictions = if (externalLanguage) completions else mergePrimaryPredictionCandidates(
         primary = bigramPredictions,
         fallback = buildWordPredictions(
             prefix = normalizedFragment,
@@ -344,7 +348,10 @@ internal fun NboardImeService.renderPredictionRow() {
         )
     )
 
-    val predictions = localPredictions
+    val rankedWords = if (normalizedFragment.isEmpty()) localPredictions else {
+        listOfNotNull(repair) + localPredictions.take(2) + completions + localPredictions.drop(2)
+    }
+    val predictions = rankedWords
         .map { candidate ->
             if (fragment.isBlank()) {
                 if (isAutoShiftEnabled) {
@@ -419,7 +426,7 @@ internal fun NboardImeService.setPredictionWords(words: List<String>) {
 }
 
 internal fun NboardImeService.shouldShowPredictionRow(): Boolean {
-    if (!wordPredictionEnabled) {
+    if (!wordPredictionEnabled || !allowWordAssistance() || showingAutofill()) {
         return false
     }
     if (isAiMode || isClipboardOpen || isEmojiMode || isNumbersMode || isGenerating) {
