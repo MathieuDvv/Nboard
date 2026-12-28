@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/inter_variable"
             android:text="ACTIVE"
-            android:textColor="?attr/colorSendBg"
+            android:textColor="?android:attr/textColorPrimary"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>

@@ -67,7 +67,7 @@ class MainActivity : AppCompatActivity() {
         setTheme(themeStyleFor(themeMode))
         applyThemePreference(themeMode)
         super.onCreate(savedInstanceState)
-        pages = SettingsPages(this, ::selectPack)
+        pages = SettingsPages(this)
         pages.attach()
 
         statusText = findViewById(R.id.statusText)
@@ -137,10 +137,6 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        findViewById<View>(R.id.keyboardRow).setOnClickListener {
-            showKeyboardLayoutDialog()
-        }
-
         findViewById<View>(R.id.moreLayoutsRow).setOnClickListener {
             openLink("https://github.com/MathieuDvv/Nboard/tree/main/Community%20Layouts")
         }
@@ -175,10 +171,6 @@ class MainActivity : AppCompatActivity() {
             val enable = !KeyboardModeSettings.loadReturnToLettersAfterNumberSpaceEnabled(this)
             KeyboardModeSettings.saveReturnToLettersAfterNumberSpaceEnabled(this, enable)
             refreshValues()
-        }
-
-        findViewById<View>(R.id.languageRow).setOnClickListener {
-            showLanguageDialog()
         }
 
         findViewById<View>(R.id.languageProfilesRow).setOnClickListener {
@@ -286,28 +278,6 @@ class MainActivity : AppCompatActivity() {
         return setView(chips)
     }
 
-    private fun showKeyboardLayoutDialog() {
-        val installed = LayoutPackManager.listInstalled(this)
-        if (installed.isEmpty()) {
-            Toast.makeText(this, "No layout packs found", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val activePackId = KeyboardModeSettings.loadActiveLayoutPackId(this)
-        val labels = installed.map { formatLayoutPackLabel(it) }.toTypedArray()
-        val selected = installed.indexOfFirst { it.id == activePackId }.coerceAtLeast(0)
-
-        ChoiceBuilder()
-            .setTitle("Keyboard layout")
-            .choices(labels, selected) { dialog, which ->
-                val selectedPack = installed[which]
-                LayoutPackManager.setActive(this, selectedPack.id)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
     private fun showDeleteLayoutPackDialog() {
         val imported = LayoutPackManager.listImported(this)
         if (imported.isEmpty()) {
@@ -337,6 +307,23 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    internal fun chooseEntry(entry: PackEntry, layouts: Boolean) {
+        val pack = entry.pack
+        when {
+            // Installed layouts and built-in languages switch in one tap.
+            layouts && entry.installed -> {
+                check(LayoutPackManager.setActive(this, entry.id))
+                refreshValues()
+            }
+            pack != null -> selectPack(pack, layouts, entry.installed)
+            else -> {
+                PackCatalog.select(this, null)
+                KeyboardModeSettings.saveLanguageMode(this, KeyboardLanguageMode.entries.first { it.value == entry.id })
+                refreshValues()
+            }
+        }
     }
 
     private fun selectPack(pack: Pack, layouts: Boolean, local: Boolean) {
@@ -416,34 +403,6 @@ class MainActivity : AppCompatActivity() {
     private fun keyboardSummary(pack: LayoutPack): String {
         val bottom = if (pack.isGboardStyle()) "Gboard" else "Classic"
         return "${compactName(pack.displayName)} · $bottom"
-    }
-
-    private fun showLanguageDialog() {
-        val current = KeyboardModeSettings.loadLanguageMode(this)
-        val options = arrayOf("French", "English", "French + English", "Disabled")
-        val selected = when (current) {
-            KeyboardLanguageMode.FRENCH -> 0
-            KeyboardLanguageMode.ENGLISH -> 1
-            KeyboardLanguageMode.BOTH -> 2
-            KeyboardLanguageMode.DISABLED -> 3
-        }
-
-        ChoiceBuilder()
-            .setTitle("Basic autocorrect")
-            .choices(options, selected) { dialog, which ->
-                val mode = when (which) {
-                    1 -> KeyboardLanguageMode.ENGLISH
-                    2 -> KeyboardLanguageMode.BOTH
-                    3 -> KeyboardLanguageMode.DISABLED
-                    else -> KeyboardLanguageMode.FRENCH
-                }
-                PackCatalog.select(this, null)
-                KeyboardModeSettings.saveLanguageMode(this, mode)
-                refreshValues()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
     }
 
     private fun showProviderConfigurationDialog() {
@@ -1008,6 +967,7 @@ class MainActivity : AppCompatActivity() {
             • OkHttp — Apache License 2.0
             • jose4j — Apache License 2.0
             • Instrument Serif — SIL Open Font License 1.1
+            • Unicode CLDR emoji names — Unicode License v3
             • Kotlin Standard Library — Apache License 2.0
 
             Design note:

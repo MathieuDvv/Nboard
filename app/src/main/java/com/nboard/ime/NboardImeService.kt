@@ -115,12 +115,7 @@ class NboardImeService : InputMethodService() {
     internal lateinit var emojiSuggestionsScroll: HorizontalScrollView
     internal lateinit var emojiMostUsedRow: LinearLayout
     internal lateinit var emojiSearchInput: EditText
-    internal lateinit var emojiGridScroll: HorizontalScrollView
-    internal lateinit var emojiRecentColumn: LinearLayout
-    internal lateinit var emojiRecentDivider: View
-    internal lateinit var emojiGridRow1: LinearLayout
-    internal lateinit var emojiGridRow2: LinearLayout
-    internal lateinit var emojiGridRow3: LinearLayout
+    internal lateinit var emojiGridScroll: android.widget.GridView
 
     internal lateinit var recentClipboardRow: LinearLayout
     internal lateinit var recentClipboardChip: AppCompatButton
@@ -185,7 +180,6 @@ class NboardImeService : InputMethodService() {
     internal val emojiRecents = ArrayDeque<String>()
     internal val emojiSearchIndex = mutableMapOf<String, String>()
     internal val allEmojiCatalog = mutableListOf<String>()
-    internal var emojiGridLoadedCount = 0
     internal val rejectedCorrections = mutableMapOf<String, Int>()
     internal val learnedWordFrequency = mutableMapOf<String, Int>()
     internal val learnedBigramFrequency = mutableMapOf<String, Int>()
@@ -616,11 +610,6 @@ class NboardImeService : InputMethodService() {
         emojiMostUsedRow = root.findViewById(R.id.emojiMostUsedRow)
         emojiSearchInput = root.findViewById(R.id.emojiSearchInput)
         emojiGridScroll = root.findViewById(R.id.emojiGridScroll)
-        emojiRecentColumn = root.findViewById(R.id.emojiRecentColumn)
-        emojiRecentDivider = root.findViewById(R.id.emojiRecentDivider)
-        emojiGridRow1 = root.findViewById(R.id.emojiGridRow1)
-        emojiGridRow2 = root.findViewById(R.id.emojiGridRow2)
-        emojiGridRow3 = root.findViewById(R.id.emojiGridRow3)
 
         recentClipboardRow = root.findViewById(R.id.recentClipboardRow)
         recentClipboardChip = root.findViewById(R.id.recentClipboardChip)
@@ -662,7 +651,6 @@ class NboardImeService : InputMethodService() {
         row3.isMotionEventSplittingEnabled = true
         bottomRow.isMotionEventSplittingEnabled = true
 
-        emojiGridLoadedCount = 0
     }
 
     private fun applyTypographyAndIcons() {
@@ -785,23 +773,10 @@ class NboardImeService : InputMethodService() {
                 renderEmojiSuggestions()
             }
         }
-        emojiSearchInput.setOnFocusChangeListener { _, hasFocus ->
-            when {
-                hasFocus && isEmojiSearchActive() -> inlineInputTarget = InlineInputTarget.EMOJI_SEARCH
-                !hasFocus && inlineInputTarget == InlineInputTarget.EMOJI_SEARCH -> inlineInputTarget = InlineInputTarget.NONE
-            }
-        }
-        emojiSearchInput.setOnClickListener {
-            if (isEmojiSearchActive()) {
-                inlineInputTarget = InlineInputTarget.EMOJI_SEARCH
-            }
-        }
-        emojiGridScroll.setOnScrollChangeListener { _, scrollX, _, _, _ ->
-            val body = emojiGridScroll.getChildAt(0) ?: return@setOnScrollChangeListener
-            if (scrollX + emojiGridScroll.width >= body.width - dp(96)) {
-                appendEmojiGridChunk(EMOJI_GRID_CHUNK_SIZE)
-            }
-        }
+        emojiSearchInput.showSoftInputOnFocus = false
+        emojiSearchInput.setOnClickListener { if (!isEmojiSearchMode) toggleEmojiSearch() }
+        emojiSearchPill.setOnClickListener { if (!isEmojiSearchMode) toggleEmojiSearch() }
+        emojiSearchIconButton.setOnClickListener { toggleEmojiSearch() }
 
         bindPressAction(recentClipboardChip) {
             val text = latestClipboardText.orEmpty()
@@ -897,15 +872,7 @@ class NboardImeService : InputMethodService() {
             tapOnDown = false
         ) {
             if (isEmojiMode) {
-                isEmojiSearchMode = !isEmojiSearchMode
-                if (isEmojiSearchMode) {
-                    inlineInputTarget = InlineInputTarget.NONE
-                } else {
-                    clearInlinePromptFocus()
-                    emojiSearchInput.text?.clear()
-                }
-                renderEmojiSuggestions()
-                refreshUi()
+                toggleEmojiSearch()
                 return@configureKeyTouch
             }
             performBottomModeTap(leftBottomMode)
@@ -1660,7 +1627,7 @@ class NboardImeService : InputMethodService() {
     }
 
     internal fun isEmojiSearchInputActive(): Boolean {
-        return isEmojiSearchActive() && inlineInputTarget == InlineInputTarget.EMOJI_SEARCH
+        return isEmojiSearchActive()
     }
 
     internal fun clearInlinePromptFocus() {
@@ -1781,8 +1748,8 @@ class NboardImeService : InputMethodService() {
 
     internal fun isKeyboardRootInitialized(): Boolean = this::keyboardRoot.isInitialized
 
-    internal fun isEmojiGridInitialized(): Boolean = this::emojiGridRow1.isInitialized
 
+    internal fun isEmojiGridInitialized() = ::emojiGridScroll.isInitialized
     internal fun isEmojiMostUsedRowInitialized(): Boolean = this::emojiMostUsedRow.isInitialized
 
     internal fun isPredictionRowInitialized(): Boolean = this::predictionRow.isInitialized

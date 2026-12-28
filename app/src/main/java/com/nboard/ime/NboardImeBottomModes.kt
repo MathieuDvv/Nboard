@@ -148,7 +148,11 @@ internal fun NboardImeService.refreshUi() {
     applyBottomRowLayoutForClipboard(isClipboardOpen)
 
     modeSwitchButton.text = if (isNumbersMode || isEmojiMode) "ABC" else "123"
-    emojiSearchPill.isVisible = isEmojiMode && isEmojiSearchMode
+    emojiSearchPill.isVisible = isEmojiMode
+    emojiSearchInput.isFocusableInTouchMode = isEmojiSearchMode
+    emojiSearchInput.isFocusable = isEmojiSearchMode
+    emojiSearchIconButton.contentDescription = if (isEmojiSearchMode) "Browse emoji" else "Search emoji"
+    setIcon(emojiSearchIconButton, if (isEmojiSearchMode) R.drawable.ic_smile_lucide else R.drawable.ic_search_lucide, R.color.ai_text)
     emojiSuggestionsScroll.isVisible = isEmojiMode && isEmojiSearchMode
     emojiGridScroll.isVisible = isEmojiMode && !isEmojiSearchMode
 

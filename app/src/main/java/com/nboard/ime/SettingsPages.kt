@@ -17,10 +17,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlin.math.roundToInt
 
-internal class SettingsPages(
-    private val host: MainActivity,
-    private val choose: (Pack, Boolean, Boolean) -> Unit
-) {
+internal class SettingsPages(private val host: MainActivity) {
     private val dark = host.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
         Configuration.UI_MODE_NIGHT_YES || KeyboardModeSettings.loadThemeMode(host) == AppThemeMode.AMOLED
     private val canvas = if (KeyboardModeSettings.loadThemeMode(host) == AppThemeMode.AMOLED)
@@ -67,26 +64,17 @@ internal class SettingsPages(
         setColorFilter(muted)
     }
     private fun LinearLayout.group(title: String) {
-        if (this !== catalog) {
-            addView(label(title, 13).apply {
-                setTypeface(sans, Typeface.BOLD)
-                setPadding(0, dp(18), 0, dp(10))
-                ViewCompat.setAccessibilityHeading(this, true)
-            })
-            val section = column().apply {
-                setBackgroundResource(R.drawable.bg_settings_card)
-                clipToOutline = true
-            }
-            tag = section
-            addView(section)
-            return
-        }
-        addView(label(title.uppercase(), 11, muted).apply {
-            typeface = Typeface.MONOSPACE
-            letterSpacing = 0.13f
-            setPadding(0, dp(24), 0, dp(6))
+        addView(label(title, 13).apply {
+            setTypeface(sans, Typeface.BOLD)
+            setPadding(0, dp(18), 0, dp(10))
             ViewCompat.setAccessibilityHeading(this, true)
         })
+        val section = column().apply {
+            setBackgroundResource(R.drawable.bg_settings_card)
+            clipToOutline = true
+        }
+        tag = section
+        addView(section)
     }
 
     private val pages = linkedMapOf<String, LinearLayout>()
@@ -152,6 +140,8 @@ internal class SettingsPages(
         R.id.autoCapitalizeAfterPunctuationValue, R.id.returnToLettersAfterNumberSpaceValue,
         R.id.wordPredictionValue, R.id.swipeTypingValue, R.id.swipeTrailValue, R.id.voiceInputValue)
 
+    private val linkIds = setOf(R.id.librariesRow, R.id.authorRow, R.id.koFiButton)
+
     private fun LinearLayout.row(
         name: String, rowId: Int = View.NO_ID, valueId: Int = View.NO_ID,
         detail: String = "", titleId: Int = View.NO_ID, destination: String? = null
@@ -191,7 +181,8 @@ internal class SettingsPages(
                 switches[valueId] = toggle
                 addView(toggle)
             } else {
-                val glyph = if (destination != null || rowId == R.id.chatAccount)
+                // Right leaves this page. Down opens a picker in place.
+                val glyph = if (destination != null || rowId in linkIds)
                     R.drawable.ic_chevron_right_lucide else R.drawable.ic_chevron_down_lucide
                 addView(icon(glyph).apply { setColorFilter(ink) }, dp(16), dp(16))
             }
@@ -227,8 +218,8 @@ internal class SettingsPages(
         root.addView(stack, LinearLayout.LayoutParams(fill, 0, 1f))
         page("Nboard") {
             host.layoutInflater.inflate(R.layout.settings_home, this, true)
-            findViewById<View>(R.id.downloadLayouts).setOnClickListener { show("Downloads", true) }
-            findViewById<View>(R.id.downloadLanguages).setOnClickListener { show("Downloads", false) }
+            findViewById<View>(R.id.keyboardRow).setOnClickListener { show(KEYBOARD, true) }
+            findViewById<View>(R.id.languageRow).setOnClickListener { show(KEYBOARD, false) }
             group("Preferences")
             row("Typing", valueId = R.id.typingSummary, detail = "Predictions, gestures and punctuation", destination = "Typing")
             row("Appearance", valueId = R.id.lookSummary, detail = "Theme, font and key controls", destination = "Appearance")
@@ -300,7 +291,7 @@ internal class SettingsPages(
             row("Made by @MathieuDvv", R.id.authorRow)
             row("Support Nboard", R.id.koFiButton, detail = "Ko-fi")
         }
-        page("Downloads") { addView(catalog) }
+        page(KEYBOARD) { addView(catalog) }
         host.setContentView(root)
         host.onBackPressedDispatcher.addCallback(host, navigation)
     }
@@ -367,17 +358,15 @@ internal class SettingsPages(
         val prediction = if (switches[R.id.wordPredictionValue]?.isChecked == true) "Predictive" else "Manual"
         val swipe = if (switches[R.id.swipeTypingValue]?.isChecked == true) "Swipe on" else "Swipe off"
         summary(R.id.typingSummary, "$prediction · $swipe")
-        summary(R.id.packLanguageValue, PackCatalog.active(host)?.name ?: "Built-in")
         refreshCatalog()
     }
 
     private val catalog = column()
     fun refreshCatalog() {
-        if (current != "Downloads") return
+        if (current != KEYBOARD) return
         catalog.removeAllViews()
-        val installed = LayoutPackManager.listInstalled(host).map { it.id }
-        val active = if (layouts) LayoutPackManager.resolveActive(host).id else PackCatalog.active(host)?.id
         catalog.addView(bar().apply {
+            setPadding(0, dp(10), 0, dp(12))
             listOf("Layouts", "Languages").forEachIndexed { index, name ->
                 val selected = layouts == (index == 0)
                 addView(label(if (selected) "$name  ✓" else name, 14, if (selected) canvas else ink).apply {
@@ -386,53 +375,38 @@ internal class SettingsPages(
                     minimumHeight = dp(48)
                     isSelected = selected
                     interactive()
-                    setOnClickListener { show("Downloads", index == 0) }
+                    setOnClickListener { show(KEYBOARD, index == 0) }
                 }, weight().apply { if (index == 0) marginEnd = dp(10) })
             }
         })
-        catalog.group(if (layouts) "Community layouts" else "Offline dictionaries")
-        val packs = if (layouts) PackCatalog.layouts else PackCatalog.languages
-        for (pack in packs) {
-            val local = if (layouts) pack.id in installed else pack.file(host).isFile
-            val selected = active == pack.id
-            val info = when (pack.id) {
-                "community.arabic.pro" -> "Arabic" to "Tashkeel"
-                "community.pinyin.qwerty" -> "Chinese" to "Pinyin · QWERTY"
-                "community.german.pro" -> "German" to "QWERTZ · Deutsch Pro"
-                "community.hindi.inscript" -> "Hindi" to "Inscript"
-                "community.japanese.romaji" -> "Japanese" to "Romaji · QWERTY"
-                "community.russian.qwerty" -> "Russian" to "Cyrillic"
-                else -> pack.name to when (pack.id) {
-                    "ar" -> "Arabic · 787 KB"
-                    "de" -> "German · 647 KB"
-                    "es" -> "Spanish · 643 KB"
-                    "it" -> "Italian · 638 KB"
-                    else -> "Portuguese · 638 KB"
-                }
-            }
-            val action = when { selected -> "✓  Active"; local -> "Installed"; else -> "↓  Get" }
+        val entries = if (layouts) layoutEntries(
+            LayoutPackManager.listInstalled(host), LayoutPackManager.resolveActive(host).id
+        ) else languageEntries(
+            PackCatalog.languages.filter { it.file(host).isFile }.map { it.id }.toSet(),
+            PackCatalog.active(host)?.id ?: KeyboardModeSettings.loadLanguageMode(host).value
+        )
+        entries.forEachIndexed { index, entry ->
+            if (index > 0) catalog.addView(View(host).apply { setBackgroundColor(rule) }, fill, 1)
+            val action = when { entry.active -> "✓  Active"; entry.installed -> "Use"; else -> "↓  Get" }
             catalog.addView(bar().apply {
                 setPadding(0, dp(12), 0, dp(12))
                 interactive()
-                setOnClickListener { choose(pack, layouts, local) }
+                setOnClickListener { host.chooseEntry(entry, layouts) }
                 addView(column().apply {
-                    addView(label(info.first, 17).apply { gravity = Gravity.LEFT })
-                    addView(label(info.second, 13, muted).apply { setPadding(0, dp(4), 0, 0) })
+                    addView(label(entry.title, 17).apply { gravity = Gravity.LEFT })
+                    addView(label(entry.detail, 13, muted).apply { setPadding(0, dp(4), 0, 0) })
                 }, weight())
-                addView(label(action, 14, if (selected) canvas else ink).apply {
-                    background = pill(selected)
+                addView(label(action, 14, if (entry.active) canvas else ink).apply {
+                    background = pill(entry.active)
                     gravity = Gravity.CENTER
                     minWidth = dp(82)
                     setPadding(dp(14), dp(9), dp(14), dp(9))
                 })
             })
-            catalog.addView(View(host).apply { setBackgroundColor(rule) }, fill, 1)
         }
-        if (!layouts) {
-            catalog.row("Built-in languages", R.id.builtInLanguages, detail = "French and English")
-            catalog.findViewById<View>(R.id.builtInLanguages).setOnClickListener {
-                host.findViewById<View>(R.id.languageRow).performClick()
-            }
-        }
+    }
+
+    private companion object {
+        const val KEYBOARD = "Keyboard"
     }
 }

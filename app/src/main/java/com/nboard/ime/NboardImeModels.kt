@@ -11,8 +11,7 @@ internal enum class ShiftMode {
 
 internal enum class InlineInputTarget {
     NONE,
-    AI_PROMPT,
-    EMOJI_SEARCH
+    AI_PROMPT
 }
 
 internal enum class QuickAiAction {

@@ -3,12 +3,13 @@ package com.nboard.ime
 import android.content.Context
 import android.icu.lang.UCharacter
 import android.icu.lang.UProperty
-import android.text.Editable
+import android.view.View
+import android.widget.BaseAdapter
+import android.widget.TextView
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.appcompat.widget.AppCompatButton
-import androidx.core.view.isVisible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -22,95 +23,41 @@ internal fun NboardImeService.onEmojiChosen(emoji: String) {
     recordEmojiUsage(emoji)
 }
 
-internal fun NboardImeService.filterEmojiCandidates(text: Editable?): List<String> {
-    val query = text?.toString()?.trim().orEmpty().lowercase(Locale.US)
-    return if (query.isBlank()) {
-        allEmojiCatalog
-    } else {
-        allEmojiCatalog.filter { emoji ->
-            emoji.contains(query) || emojiSearchBlob(emoji).contains(query)
-        }
+internal fun NboardImeService.toggleEmojiSearch() {
+    if (!isEmojiMode) return
+    isEmojiSearchMode = !isEmojiSearchMode
+    if (!isEmojiSearchMode) {
+        emojiSearchInput.text.clear()
+        emojiSearchInput.clearFocus()
+        renderEmojiGrid()
+    }
+    refreshUi()
+    if (isEmojiSearchMode) {
+        emojiSearchInput.requestFocus()
+        renderEmojiSuggestions()
     }
 }
 
 internal fun NboardImeService.renderEmojiGrid() {
-    if (!isEmojiGridInitialized()) {
-        return
-    }
-    emojiRecentColumn.removeAllViews()
-
-    val recentColumn = (emojiRecents + DEFAULT_TOP_EMOJIS)
-        .distinct()
-        .take(3)
-
-    recentColumn.forEachIndexed { index, emoji ->
-        emojiRecentColumn.addView(
-            buildEmojiGridKey(
-                emoji = emoji,
-                widthDp = 52,
-                heightDp = 42,
-                marginEndDp = 0,
-                marginBottomDp = if (index < recentColumn.lastIndex) 4 else 0
-            )
-        )
-    }
-
-    emojiRecentDivider.isVisible = recentColumn.isNotEmpty()
-
-    if (emojiGridLoadedCount <= 0 ||
-        emojiGridLoadedCount > allEmojiCatalog.size ||
-        emojiGridRow1.childCount == 0 && emojiGridRow2.childCount == 0 && emojiGridRow3.childCount == 0
-    ) {
-        emojiGridRow1.removeAllViews()
-        emojiGridRow2.removeAllViews()
-        emojiGridRow3.removeAllViews()
-        emojiGridLoadedCount = 0
-        appendEmojiGridChunk(EMOJI_GRID_INITIAL_BATCH)
-    }
-}
-
-internal fun NboardImeService.appendEmojiGridChunk(batchSize: Int) {
-    if (!isEmojiGridInitialized() || batchSize <= 0) {
-        return
-    }
-    if (emojiGridLoadedCount >= allEmojiCatalog.size) {
-        return
-    }
-
-    val rows = arrayOf(emojiGridRow1, emojiGridRow2, emojiGridRow3)
-    val end = (emojiGridLoadedCount + batchSize).coerceAtMost(allEmojiCatalog.size)
-    for (index in emojiGridLoadedCount until end) {
-        val emoji = allEmojiCatalog[index]
-        rows[index % rows.size].addView(buildEmojiGridKey(emoji))
-    }
-    emojiGridLoadedCount = end
-}
-
-internal fun NboardImeService.buildEmojiGridKey(
-    emoji: String,
-    widthDp: Int = 52,
-    heightDp: Int = 42,
-    marginEndDp: Int = 4,
-    marginBottomDp: Int = 0
-): AppCompatButton {
-    return AppCompatButton(this).apply {
-        text = emoji
-        setAllCaps(false)
-        textSize = 18f
-        background = uiDrawable(R.drawable.bg_key)
-        setTextColor(uiColor(R.color.key_text))
-        gravity = Gravity.CENTER
-        flattenView(this)
-        bindPressAction(this) { onEmojiChosen(emoji) }
-        layoutParams = LinearLayout.LayoutParams(dp(widthDp), dp(heightDp)).also {
-            if (marginEndDp > 0) {
-                it.marginEnd = dp(marginEndDp)
+    if (!isEmojiGridInitialized()) return
+    val items = (emojiRecents + DEFAULT_TOP_EMOJIS + allEmojiCatalog).distinctBy(EmojiSearch::key)
+    emojiGridScroll.adapter = object : BaseAdapter() {
+        override fun getCount() = items.size
+        override fun getItem(position: Int) = items[position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
+            val cell = recycled as? TextView ?: TextView(parent.context).apply {
+                gravity = Gravity.CENTER
+                textSize = 22f
+                background = uiDrawable(R.drawable.bg_key)
+                setTextColor(uiColor(R.color.key_text))
+                layoutParams = android.widget.AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42))
             }
-            if (marginBottomDp > 0) {
-                it.bottomMargin = dp(marginBottomDp)
-            }
+            cell.text = items[position]
+            return cell
         }
     }
+    emojiGridScroll.setOnItemClickListener { _, _, position, _ -> onEmojiChosen(items[position]) }
 }
 
 internal fun NboardImeService.renderEmojiSuggestions() {
@@ -126,9 +73,18 @@ internal fun NboardImeService.renderEmojiSuggestions() {
     val candidates = if (query.isBlank()) {
         (emojiRecents + DEFAULT_TOP_EMOJIS).distinct()
     } else {
-        filterEmojiCandidates(emojiSearchInput.text)
+        EmojiSearch.matches(emojiSearchIndex, query)
     }.take(MAX_EMOJI_SEARCH_SUGGESTIONS)
 
+    emojiSuggestionsScroll.scrollTo(0, 0)
+    if (candidates.isEmpty()) {
+        emojiMostUsedRow.addView(TextView(this).apply {
+            text = "No matches"
+            gravity = Gravity.CENTER
+            setTextColor(uiColor(R.color.key_text))
+            alpha = 0.7f
+        }, dp(112), dp(40))
+    }
     candidates.forEachIndexed { index, emoji ->
         val key = AppCompatButton(this).apply {
             text = emoji
@@ -138,34 +94,15 @@ internal fun NboardImeService.renderEmojiSuggestions() {
             gravity = Gravity.CENTER
             setTextColor(uiColor(R.color.key_text))
             flattenView(this)
-            bindPressAction(this) { onEmojiChosen(emoji) }
-            layoutParams = LinearLayout.LayoutParams(dp(52), dp(42)).also {
+            setPadding(0, 0, 0, 0)
+            setOnClickListener { onEmojiChosen(emoji) }
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(40)).also {
                 if (index < candidates.lastIndex) {
                     it.marginEnd = dp(6)
                 }
             }
         }
         emojiMostUsedRow.addView(key)
-    }
-}
-
-internal fun NboardImeService.emojiSearchBlob(emoji: String): String {
-    return emojiSearchIndex.getOrPut(emoji) {
-        buildString {
-            append(EMOJI_KEYWORDS[emoji].orEmpty())
-            var offset = 0
-            while (offset < emoji.length) {
-                val codePoint = emoji.codePointAt(offset)
-                if (codePoint != 0x200D && codePoint != 0xFE0F) {
-                    val name = Character.getName(codePoint)
-                    if (!name.isNullOrBlank()) {
-                        append(' ')
-                        append(name.lowercase(Locale.US))
-                    }
-                }
-                offset += Character.charCount(codePoint)
-            }
-        }
     }
 }
 
@@ -216,14 +153,26 @@ internal fun NboardImeService.isEmojiCodePoint(codePoint: Int): Boolean {
 
 internal fun NboardImeService.preloadExtendedEmojiCatalog() {
     serviceScope.launch(Dispatchers.Default) {
-        val extended = buildEmojiCatalog()
+        val names = assets.open("emoji.tsv").bufferedReader().useLines { lines ->
+            lines.associate { it.substringBefore('\t') to it.substringAfter('\t') }
+        }
+        val paint = android.graphics.Paint()
+        val extended = buildEmojiCatalog().distinctBy(EmojiSearch::key).filter { paint.hasGlyph(it) }
+        val index = extended.associateWith { emoji ->
+            val label = names[EmojiSearch.key(emoji)] ?: Character.getName(emoji.codePointAt(0)).orEmpty()
+            val country = if (emoji.codePointCount(0, emoji.length) == 2 &&
+                emoji.codePoints().allMatch { it in 0x1F1E6..0x1F1FF }) {
+                val code = emoji.codePoints().toArray().map { ('A'.code + it - 0x1F1E6).toChar() }.joinToString("")
+                val locale = Locale("", code)
+                "flag drapeau $code " + locale.getDisplayCountry(Locale.ENGLISH) + " " + locale.getDisplayCountry(Locale.FRENCH)
+            } else ""
+            EmojiSearch.normalize(" ${EMOJI_KEYWORDS[emoji].orEmpty()} $label $country ")
+        }
         launch(Dispatchers.Main) {
-            if (extended.size <= allEmojiCatalog.size) {
-                return@launch
-            }
+            emojiSearchIndex.clear()
+            emojiSearchIndex.putAll(index)
             allEmojiCatalog.clear()
             allEmojiCatalog.addAll(extended)
-            emojiGridLoadedCount = 0
             if (isEmojiGridInitialized()) {
                 renderEmojiGrid()
                 if (isEmojiSearchMode) {

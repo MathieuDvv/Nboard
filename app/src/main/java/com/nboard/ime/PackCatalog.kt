@@ -14,6 +14,62 @@ internal data class Pack(val id: String, val name: String, val url: String, val 
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } == digest
 }
 
+/** One row in the layout or language list, wherever it came from. */
+internal data class PackEntry(
+    val id: String, val title: String, val detail: String,
+    val installed: Boolean, val active: Boolean, val pack: Pack? = null
+)
+
+private val layoutLabels = mapOf(
+    LayoutPackManager.BUILTIN_AZERTY_CLASSIC_ID to ("AZERTY" to "French · Classic"),
+    LayoutPackManager.BUILTIN_AZERTY_GBOARD_ID to ("AZERTY" to "French · Gboard"),
+    LayoutPackManager.BUILTIN_QWERTY_CLASSIC_ID to ("QWERTY" to "English · Classic"),
+    LayoutPackManager.BUILTIN_QWERTY_GBOARD_ID to ("QWERTY" to "English · Gboard"),
+    "builtin.es.qwerty" to ("Español" to "Spanish · QWERTY with ñ"),
+    "community.arabic.pro" to ("العربية" to "Arabic · Tashkeel"),
+    "community.pinyin.qwerty" to ("拼音" to "Chinese · Pinyin QWERTY"),
+    "community.german.pro" to ("Deutsch" to "German · QWERTZ"),
+    "community.hindi.inscript" to ("हिन्दी" to "Hindi · Inscript"),
+    "community.japanese.romaji" to ("日本語" to "Japanese · Romaji QWERTY"),
+    "community.russian.qwerty" to ("Русский" to "Russian · Cyrillic")
+)
+
+internal fun layoutEntries(installed: List<LayoutPack>, active: String): List<PackEntry> {
+    fun entry(id: String, name: String, style: String, local: Boolean, pack: Pack?): PackEntry {
+        val (title, detail) = layoutLabels[id] ?: (name to style)
+        return PackEntry(id, title, detail, local, id == active, pack)
+    }
+    val local = installed.map { layout ->
+        entry(layout.id, layout.displayName, if (layout.isGboardStyle()) "Imported · Gboard" else "Imported · Classic",
+            true, PackCatalog.layouts.find { it.id == layout.id })
+    }
+    val remote = PackCatalog.layouts.filter { pack -> installed.none { it.id == pack.id } }
+        .map { entry(it.id, it.name, "Community", false, it) }
+    // Keep downloads in place once installed, so rows don't jump under the finger.
+    val order = PackCatalog.layouts.map { it.id }
+    val (community, own) = (local + remote).partition { it.id in order }
+    return own + community.sortedBy { order.indexOf(it.id) }
+}
+
+internal fun languageEntries(installed: Set<String>, active: String): List<PackEntry> =
+    listOf(
+        KeyboardLanguageMode.FRENCH to ("Français" to "French · Built-in"),
+        KeyboardLanguageMode.ENGLISH to ("English" to "Built-in"),
+        KeyboardLanguageMode.BOTH to ("Français + English" to "Both languages · Built-in")
+    ).map { (mode, text) -> PackEntry(mode.value, text.first, text.second, true, active == mode.value) } +
+        PackCatalog.languages.map { pack ->
+            val detail = when (pack.id) {
+                "ar" -> "Arabic · 787 KB"
+                "de" -> "German · 647 KB"
+                "es" -> "Spanish · 643 KB"
+                "it" -> "Italian · 638 KB"
+                else -> "Portuguese · 638 KB"
+            }
+            PackEntry(pack.id, pack.name, detail, pack.id in installed, active == pack.id, pack)
+        } +
+        PackEntry(KeyboardLanguageMode.DISABLED.value, "Off", "No autocorrect", true,
+            active == KeyboardLanguageMode.DISABLED.value)
+
 internal object PackCatalog {
     private const val LAYOUTS = "https://raw.githubusercontent.com/MathieuDvv/Nboard/2c400f13ba8dc6d69d82f90f629808a5609ac360/Community%20Layouts"
     private const val WORDS = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018"
@@ -54,15 +110,21 @@ internal object PackCatalog {
         OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).followRedirects(false).build()
     }
 
-    private fun key(context: Context) = "words_" + KeyboardModeSettings.loadActiveLanguageProfileSlot(context).name
+    private fun key(slot: LanguageProfileSlot) = "words_" + slot.name
 
-    fun active(context: Context): Pack? {
-        val id = context.getSharedPreferences(KeyboardModeSettings.PREFS_NAME, 0).getString(key(context), null)
+    fun active(
+        context: Context,
+        slot: LanguageProfileSlot = KeyboardModeSettings.loadActiveLanguageProfileSlot(context)
+    ): Pack? {
+        val id = context.getSharedPreferences(KeyboardModeSettings.PREFS_NAME, 0).getString(key(slot), null)
         return languages.find { it.id == id && it.file(context).isFile }
     }
 
-    fun select(context: Context, pack: Pack?) {
-        context.getSharedPreferences(KeyboardModeSettings.PREFS_NAME, 0).edit().putString(key(context), pack?.id).apply()
+    fun select(
+        context: Context, pack: Pack?,
+        slot: LanguageProfileSlot = KeyboardModeSettings.loadActiveLanguageProfileSlot(context)
+    ) {
+        context.getSharedPreferences(KeyboardModeSettings.PREFS_NAME, 0).edit().putString(key(slot), pack?.id).apply()
     }
 
     fun install(context: Context, pack: Pack) {

@@ -8,7 +8,7 @@
 </p>
 <p align="center">
   <img src="docs/promo/typing.png" width="30%" alt="French suggestions for the start of année">
-  <img src="docs/promo/settings.png" width="30%" alt="Quick profiles and layout downloads in Settings">
+  <img src="docs/promo/settings.png" width="30%" alt="Typing languages, quick profiles and keyboard layouts in Settings">
   <img src="docs/promo/ai-settings.png" width="30%" alt="OpenAI connection and Gemini model selection">
 </p>
 <p align="center">
@@ -29,8 +29,8 @@ The project remains in maintenance mode. I’ll fix critical bugs. For major new
 ### Layouts and dictionaries
 
 <p align="center">
-  <img src="docs/promo/layouts.png" width="30%" alt="German QWERTZ installed from the community catalog">
-  <img src="docs/promo/languages.png" width="30%" alt="Downloaded Italian dictionary and available languages">
+  <img src="docs/promo/layouts.png" width="30%" alt="Built-in and community layouts in one list">
+  <img src="docs/promo/languages.png" width="30%" alt="Built-in and downloadable typing languages, with Italian active">
   <img src="docs/promo/typing-settings.png" width="30%" alt="Typing controls for predictions, punctuation and gestures">
 </p>
 
@@ -45,6 +45,15 @@ Choose the keys you want and the language you type in independently. Open **Typi
 
 Tap an image in the clipboard to paste it into an editor that accepts images. The example uses a temporary notes app on an Android 15 emulator. The keyboard returns to typing at the same height.
 
+### Find an emoji
+
+<p align="center">
+  <img src="docs/promo/emoji.png" width="32%" alt="Emoji grid with recent emoji first">
+  <img src="docs/promo/emoji-search.png" width="32%" alt="Party emoji found by typing fete">
+</p>
+
+Scroll the grid or search in French or English. Accents are optional, and search works offline.
+
 ## Features
 
 - AZERTY and QWERTY layouts with classic and Gboard variants
@@ -58,7 +67,7 @@ Tap an image in the clipboard to paste it into an editor that accepts images. Th
 - Configurable key haptics (`Off`, `System`, `Light`, `Medium`, `Strong`) and press animations
 - Two quick language profiles with custom names, a dedicated configuration page, per-profile special keys, and a configurable language-switch key
 - Clipboard history with pin/delete + recent chip for text/images
-- Emoji browser + search mode
+- Emoji grid with recents first, and offline search in French and English
 - AI tools through ChatGPT, Gemini, Anthropic, or preset/custom OpenAI-compatible providers (Summarize, Fix Grammar, Expand, free prompt with selected-text context support, language preserved by default)
 - Contextual action icon based on input field type
 - Theme options: `System`, `Light`, `Dark`, `AMOLED Black`
@@ -77,11 +86,11 @@ These features are currently in beta and may have occasional issues.
 
 ## Layouts and typing languages
 
-In **Settings → Download layouts**, choose Arabic, German QWERTZ, Hindi Inscript, Japanese Romaji, Chinese Pinyin or Russian. Tap **Download & use** to activate the layout. Spanish QWERTY with ñ is built in. Pinyin and Romaji are key arrangements without character conversion.
+Open **Settings → Keyboard layouts** for the built-in, community and imported layouts in one list. Tap an installed layout to switch to it. You can also download Arabic, German QWERTZ, Hindi Inscript, Japanese Romaji, Chinese Pinyin or Russian. Tap **Download & use** to install and activate one. AZERTY, QWERTY and Spanish QWERTY with ñ are built in. Pinyin and Romaji are key arrangements without character conversion.
 
-Use **Settings → Typing languages** to select Arabic, German, Italian, Portuguese or Spanish for the current profile. Tap an installed pack to use or remove it. Select **Built-in languages** to return to French, English, both or disabled correction. The optional language replaces the profile's built-in dictionary while selected. Swipe recognition and contextual bigrams are for the built-in languages.
+Open **Settings → Typing languages** to choose French, English, both, or **Off** for the current profile. Arabic, German, Italian, Portuguese and Spanish are in the same list as downloads. Tap a downloaded language to use or remove it. **Quick profiles** can use downloaded languages too. The optional language replaces the profile's built-in dictionary while selected. Swipe recognition and contextual bigrams are for the built-in languages.
 
-Downloads come from pinned GitHub revisions and are checked with SHA-256. No typed text is sent to download a pack. The optional frequency lists come from [Hermit Dave’s FrequencyWords](https://github.com/hermitdave/FrequencyWords/tree/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018), based on OpenSubtitles 2018 and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Files are stored unchanged. The keyboard indexes up to 12,000 common words in memory.
+Downloads come from pinned GitHub revisions and are checked with SHA-256. No typed text is sent to download a pack. The optional frequency lists come from [Hermit Dave’s FrequencyWords](https://github.com/hermitdave/FrequencyWords/tree/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018), based on OpenSubtitles 2018 and licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Files are stored unchanged. The keyboard indexes up to 12,000 common words in memory. Emoji names come from Unicode CLDR under the [Unicode License v3](app/src/main/assets/UNICODE-LICENSE.txt).
 
 ## Layout Pack Import (XML)
 

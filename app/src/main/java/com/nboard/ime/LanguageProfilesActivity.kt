@@ -124,18 +124,19 @@ class LanguageProfilesActivity : AppCompatActivity() {
     private fun showLanguageDialog(slot: LanguageProfileSlot) {
         val modes = KeyboardLanguageMode.entries
         val profile = loadProfile(slot)
+        val packs = PackCatalog.languages.filter { it.file(this).isFile }
+        val active = PackCatalog.active(this, slot)
         AlertDialog.Builder(this)
-            .setTitle("Profile ${slot.name}: autocorrect")
+            .setTitle("Profile ${slot.name}: language")
             .setSingleChoiceItems(
-                arrayOf("French", "English", "French + English", "Disabled"),
-                modes.indexOf(profile.languageMode)
+                (modes.map(::languageModeLabel) + packs.map { it.name }).toTypedArray(),
+                if (active != null) modes.size + packs.indexOf(active) else modes.indexOf(profile.languageMode)
             ) { dialog, which ->
-                KeyboardModeSettings.saveLanguageProfile(
-                    this,
-                    slot,
-                    profile.layoutPackId,
-                    modes[which]
-                )
+                val mode = modes.getOrNull(which)
+                PackCatalog.select(this, packs.getOrNull(which - modes.size), slot)
+                if (mode != null) {
+                    KeyboardModeSettings.saveLanguageProfile(this, slot, profile.layoutPackId, mode)
+                }
                 refreshProfiles()
                 dialog.dismiss()
             }
@@ -207,7 +208,8 @@ class LanguageProfilesActivity : AppCompatActivity() {
             profile.customName
         }
         views.layoutValue.text = layoutName
-        views.languageValue.text = languageModeLabel(profile.languageMode)
+        views.languageValue.text = PackCatalog.active(this, views.slot)?.name
+            ?: languageModeLabel(profile.languageMode)
         views.leftKeysValue.text =
             formatBottomModePair(profile.leftKeyModes[0], profile.leftKeyModes[1])
         views.rightKeysValue.text =

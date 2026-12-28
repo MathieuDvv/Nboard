@@ -29,6 +29,8 @@ class KeyboardBody(context: Context, attrs: AttributeSet) : LinearLayout(context
         var available = budget
         for (child in children) {
             if (child === panel || child.visibility == GONE) continue
+            // Browsing fills the panel. Search uses only its toolbar above the keys.
+            if (child.id == R.id.emojiPanel) child.layoutParams.height = LayoutParams.WRAP_CONTENT
             measureChildWithMargins(child, widthMeasureSpec, 0, exact, 0)
             val lp = child.layoutParams as LayoutParams
             available -= child.measuredHeight + lp.topMargin + lp.bottomMargin

@@ -4,7 +4,9 @@
 
 ### Settings and AI
 - Keep the rounded settings groups and show quick profiles under their label. Open Typing, Appearance or AI tools for detailed controls.
-- Choose layouts and dictionaries in the Downloads tabs. Installed packs show their status.
+- Choose built-in, community and imported layouts from one list, and typing languages from another. Each row shows whether it is active, installed or available to download.
+- Quick profiles can use downloaded languages.
+- Links and pages use right-facing chevrons.
 - Connect with OpenAI through browser sign-in. Choose a provider and use checked model pills for Gemini, Claude and DeepSeek.
 
 ### Typing
@@ -15,6 +17,8 @@
 
 ### Keyboard and clipboard
 - Keep the same overall keyboard height during clipboard, emoji, search, number and AI mode changes. The clipboard now scrolls.
+- Browse emoji in a scrolling grid with recents first. Search by French or English name, offline and with or without accents.
+- Fix emoji search, which hid the keys and could type into the app instead of the search box.
 - Preview and paste up to four recent images in compatible editors. Sensitive clips are excluded.
 - Show inline password-manager suggestions on Android 11+ and exclude password fields from word learning.
 - Fix the Android 9 settings crash caused by loading a text-color selector as a drawable.
