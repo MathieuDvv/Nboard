@@ -40,7 +40,6 @@ The following feature PRs will be closed as they won't be implemented (FORK inst
 
 Those features could be implemented but are not planned:
 
-- Media features (GIF search, stickers)
 - Password manager integration
 
 You can open PRs for these features:
@@ -75,7 +74,7 @@ Use [`layout_template.xml`](layout_template.xml) as your starting point.
 7. Keep each row between 5 and 12 keys, each token up to 4 characters
 8. Keep variant base keys and variant tokens up to 4 characters
 9. Save as UTF-8 `.xml`
-10. Import from app settings: `Layout packs` -> `Import layout pack`
+10. Import from app settings: `Import layout pack`
 
 ### Share your layout in this repo
 

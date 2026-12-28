@@ -17,17 +17,18 @@ fun localProperty(name: String): String {
 
 android {
     namespace = "com.nboard.ime"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.nboard.ime"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 10
-        versionName = "1.5.1"
+        targetSdk = 36
+        versionCode = 11
+        versionName = "1.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GEMINI_API_KEY", "\"${localProperty("GEMINI_API_KEY")}\"")
+        buildConfigField("String", "KLIPY_API_KEY", "\"${localProperty("KLIPY_API_KEY")}\"")
     }
 
     buildTypes {
@@ -57,9 +58,12 @@ kotlin {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("org.bitbucket.b_c:jose4j:0.9.6")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
+    implementation("androidx.autofill:autofill:1.3.0")
+    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.viewpager2:viewpager2:1.1.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

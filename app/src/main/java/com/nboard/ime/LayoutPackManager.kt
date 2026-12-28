@@ -84,6 +84,16 @@ object LayoutPackManager {
             source = LayoutPackSource.BUILTIN
         ),
         LayoutPack(
+            id = "builtin.es.qwerty",
+            displayName = "Español (QWERTY)",
+            row1 = QWERTY_ROW_1,
+            row2 = GBOARD_QWERTY_ROW_2 + "ñ",
+            row3 = GBOARD_QWERTY_ROW_3,
+            isQwertyLike = true,
+            bottomStyle = LayoutBottomStyle.GBOARD,
+            source = LayoutPackSource.BUILTIN
+        ),
+        LayoutPack(
             id = BUILTIN_QWERTY_GBOARD_ID,
             displayName = "Qwerty (gboard)",
             row1 = QWERTY_ROW_1,
@@ -156,6 +166,10 @@ object LayoutPackManager {
             ?.trim()
             ?: throw LayoutPackParseException("Could not read file")
 
+        return installXml(context, xml)
+    }
+
+    internal fun installXml(context: Context, xml: String): LayoutPack {
         if (xml.isBlank()) {
             throw LayoutPackParseException("Layout file is empty")
         }

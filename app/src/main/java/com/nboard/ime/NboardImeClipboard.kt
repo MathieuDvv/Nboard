@@ -12,7 +12,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputConnection
-import android.view.inputmethod.InputContentInfo
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -20,6 +21,9 @@ import androidx.appcompat.widget.AppCompatButton
 import androidx.appcompat.widget.AppCompatImageButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
 
 internal fun NboardImeService.renderRecentClipboardRow() {
@@ -72,7 +76,7 @@ internal fun NboardImeService.renderRecentClipboardRow() {
 
 
 internal fun NboardImeService.shouldShowRecentClipboardRow(): Boolean {
-    if (isAiMode || isClipboardOpen || isEmojiMode) {
+    if (privateEditor() || showingAutofill() || isAiMode || isClipboardOpen || isEmojiMode) {
         return false
     }
     val hasText = latestClipboardText.orEmpty().isNotBlank()
@@ -92,7 +96,44 @@ internal fun NboardImeService.renderClipboardItems() {
     clipboardItemsContainer.removeAllViews()
     val items = clipboardHistoryStore.getItems()
 
-    if (items.isEmpty()) {
+    if (!isAiMode) {
+        for ((uri, preview) in imageHistory) {
+            val row = buildClipboardRow()
+            val paste = AppCompatButton(clipboardItemsContainer.context).apply {
+                text = "Paste image"
+                setAllCaps(false)
+                background = uiDrawable(R.drawable.bg_chip)
+                setTextColor(uiColor(R.color.key_text))
+                setCompoundDrawablesRelativeWithIntrinsicBounds(BitmapDrawable(resources, preview), null, null, null)
+                layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
+                setOnClickListener {
+                    if (commitRecentClipboardImage(uri, contentResolver.getType(uri))) {
+                        isClipboardOpen = false
+                        latestClipboardDismissed = true
+                        refreshUi()
+                    }
+                }
+            }
+            row.addView(paste)
+            row.addView(AppCompatImageButton(clipboardItemsContainer.context).apply {
+                contentDescription = "Remove image"
+                setIcon(this, R.drawable.ic_trash_lucide, R.color.key_text)
+                background = uiDrawable(R.drawable.bg_chip)
+                setOnClickListener {
+                    imageHistory.removeAll { it.first == uri }
+                    contentResolver.delete(uri, null, null)
+                    if (latestClipboardImageUri == uri) {
+                        latestClipboardImageUri = null
+                        latestClipboardImagePreview = null
+                    }
+                    renderClipboardItems()
+                    refreshUi()
+                }
+            }, dp(48), dp(48))
+            clipboardItemsContainer.addView(row)
+        }
+    }
+    if (items.isEmpty() && clipboardItemsContainer.childCount == 0) {
         val row = buildClipboardRow()
         row.addView(buildClipboardButton("Clipboard is empty", pinned = false, enabled = false) {
             // no-op
@@ -102,7 +143,7 @@ internal fun NboardImeService.renderClipboardItems() {
         return
     }
 
-    val gridItems = items.take(MAX_CLIPBOARD_GRID_ITEMS)
+    val gridItems = items
     val rows = gridItems.chunked(2)
     rows.forEachIndexed { rowIndex, rowItems ->
         val row = buildClipboardRow()
@@ -141,7 +182,7 @@ internal fun NboardImeService.buildClipboardRow(): LinearLayout {
 
 internal fun NboardImeService.buildClipboardSpacer(): View {
     return View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).also {
+        layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f).also {
             it.marginStart = dp(5)
         }
     }
@@ -159,8 +200,9 @@ internal fun NboardImeService.buildClipboardButton(
         applyInterTypeface(this)
         isEnabled = enabled
         maxLines = 2
+        ellipsize = android.text.TextUtils.TruncateAt.END
         textSize = 13f
-        setPadding(dp(14), dp(8), dp(14), dp(8))
+        setPadding(dp(12), dp(4), dp(12), dp(4))
         background = uiDrawable(R.drawable.bg_chip)
         setTextColor(uiColor(R.color.key_text))
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -174,7 +216,7 @@ internal fun NboardImeService.buildClipboardButton(
             tapOnDown = false,
             onTap = onClick
         )
-        layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).also {
+        layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f).also {
             it.marginEnd = dp(5)
         }
     }
@@ -281,16 +323,24 @@ internal fun NboardImeService.showClipboardItemActionsPopup(
 }
 
 internal fun NboardImeService.commitRecentClipboardImage(uri: Uri, mimeType: String?): Boolean {
+    return commitImage(uri, mimeType, "Nboard clipboard image")
+}
+
+internal fun NboardImeService.commitImage(uri: Uri, mimeType: String?, title: String): Boolean {
     val inputConnection = currentInputConnection ?: return false
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) {
+    val info = currentInputEditorInfo ?: return false
+    val accepted = androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info)
+    if (mimeType == null || accepted.none { ClipDescription.compareMimeTypes(mimeType, it) }) {
+        toast("Image paste isn't supported in this field")
         return false
     }
 
     return try {
-        val resolvedMime = mimeType ?: contentResolver.getType(uri) ?: "image/*"
-        val description = ClipDescription("Nboard clipboard image", arrayOf(resolvedMime))
-        val contentInfo = InputContentInfo(uri, description, null)
-        val committed = inputConnection.commitContent(
+        val description = ClipDescription(title, arrayOf(mimeType))
+        val contentInfo = InputContentInfoCompat(uri, description, null)
+        val committed = InputConnectionCompat.commitContent(
+            inputConnection,
+            info,
             contentInfo,
             InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,
             null
@@ -309,45 +359,62 @@ internal fun NboardImeService.resolveClipboardImageMimeType(
     description: ClipDescription?,
     uri: Uri?
 ): String? {
-    var foundImage: String? = null
+    if (uri?.scheme != "content") return null
     if (description != null) {
         for (index in 0 until description.mimeTypeCount) {
-            val mime = description.getMimeType(index) ?: continue
-            if (mime.startsWith("image/")) {
-                foundImage = mime
-                break
-            }
+            val type = description.getMimeType(index)
+            if (type.startsWith("image/") && type != "image/*") return type
         }
     }
-
-    if (foundImage != null) {
-        return foundImage
-    }
-    if (uri == null) {
-        return null
-    }
-
-    val resolverMime = contentResolver.getType(uri)
-    return if (!resolverMime.isNullOrBlank() && resolverMime.startsWith("image/")) {
-        resolverMime
-    } else {
-        null
-    }
+    return contentResolver.getType(uri)?.takeIf { it.startsWith("image/") && it != "image/*" }
 }
 
-internal fun NboardImeService.loadRecentClipboardImagePreview(uri: Uri) {
-    val previewSizePx = dp(24).coerceAtLeast(24)
+// Snapshot while Android still grants clipboard access. Only expose verified images.
+internal fun NboardImeService.cacheClipboardImage(source: Uri, mime: String, generation: Long) {
+    val size = dp(32)
     serviceScope.launch(Dispatchers.IO) {
-        val decoded = decodeClipboardImagePreview(uri, previewSizePx)
-        launch(Dispatchers.Main) {
-            if (latestClipboardImageUri != uri) {
-                return@launch
+        val dir = File(cacheDir, "clipboard-images")
+        var copy: File? = null
+        try {
+            val ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: return@launch
+            dir.mkdirs()
+            val file = File.createTempFile("clip-", ".$ext", dir)
+            copy = file
+            contentResolver.openInputStream(source)?.use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(16384)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 16 * 1024 * 1024) return@launch
+                        output.write(buffer, 0, count)
+                    }
+                }
+            } ?: return@launch
+            val uri = FileProvider.getUriForFile(this@cacheClipboardImage, "$packageName.images", file)
+            val preview = decodeClipboardImagePreview(uri, size) ?: return@launch
+            withContext(Dispatchers.Main) {
+                if (generation == clipboardGeneration) {
+                    latestClipboardImageUri = uri
+                    latestClipboardImageMimeType = mime
+                    latestClipboardImagePreview = preview
+                }
+                imageHistory.add(0, uri to preview)
+                copy = null
+                if (imageHistory.size > 4) {
+                    val old = imageHistory.removeAt(imageHistory.lastIndex)
+                    contentResolver.delete(old.first, null, null)
+                }
+                renderClipboardItems()
+                renderRecentClipboardRow()
+                if (isAiModeButtonInitialized()) refreshUi()
             }
-            latestClipboardImagePreview = decoded
-            renderRecentClipboardRow()
-            if (isAiModeButtonInitialized()) {
-                refreshUi()
-            }
+        } catch (_: Exception) {
+            // Clipboard grants may expire while another app replaces the clip.
+        } finally {
+            copy?.delete()
         }
     }
 }
@@ -358,6 +425,7 @@ internal fun NboardImeService.decodeClipboardImagePreview(uri: Uri, targetSizePx
     }
     contentResolver.openInputStream(uri)?.use { stream ->
         BitmapFactory.decodeStream(stream, null, bounds)
+        Unit
     } ?: return null
 
     val width = bounds.outWidth
@@ -378,7 +446,7 @@ internal fun NboardImeService.decodeClipboardImagePreview(uri: Uri, targetSizePx
         BitmapFactory.decodeStream(stream, null, options)
     } ?: return null
 
-    val scaledWidth = ((bitmap.width * targetSizePx.toFloat() / bitmap.height).toInt()).coerceAtLeast(targetSizePx)
+    val scaledWidth = ((bitmap.width * targetSizePx.toFloat() / bitmap.height).toInt()).coerceIn(1, targetSizePx * 2)
     return Bitmap.createScaledBitmap(bitmap, scaledWidth, targetSizePx, true)
 }
 
@@ -405,33 +473,34 @@ internal fun NboardImeService.scheduleRecentClipboardExpiry() {
 internal fun NboardImeService.captureClipboardPrimary() {
     val manager = clipboardManager ?: return
     try {
-        val clipData = manager.primaryClip ?: return
-        if (clipData.itemCount <= 0) {
+        val clipData = manager.primaryClip
+        val description = clipData?.description
+        val item = if (clipData != null && clipData.itemCount > 0) clipData.getItemAt(0) else null
+        val sensitive = description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+        val stamp = if (Build.VERSION.SDK_INT >= 28) description?.timestamp else null
+        val identity = if (sensitive || item == null) null else Triple(stamp, item.uri, item.text?.toString())
+        if (identity == clipboardIdentity) return
+        clipboardIdentity = identity
+        clipboardGeneration++
+        latestClipboardText = null
+        latestClipboardImageUri = null
+        latestClipboardImagePreview = null
+        latestClipboardDismissed = true
+        if (sensitive || item == null) {
+            if (isAiModeButtonInitialized()) refreshUi()
             return
         }
-
-        val item = clipData.getItemAt(0)
-        val description = manager.primaryClipDescription ?: clipData.description
         val itemUri = item.uri
         val imageMimeType = resolveClipboardImageMimeType(description, itemUri)
-
         if (itemUri != null && imageMimeType != null) {
-            latestClipboardText = null
-            latestClipboardImageUri = itemUri
-            latestClipboardImageMimeType = imageMimeType
-            latestClipboardImagePreview = null
             latestClipboardAtMs = System.currentTimeMillis()
             latestClipboardDismissed = false
             scheduleRecentClipboardExpiry()
-            loadRecentClipboardImagePreview(itemUri)
-            renderRecentClipboardRow()
-            if (isAiModeButtonInitialized()) {
-                refreshUi()
-            }
+            cacheClipboardImage(itemUri, imageMimeType, clipboardGeneration)
+            if (isAiModeButtonInitialized()) refreshUi()
             return
         }
-
-        val itemText = item.coerceToText(this)?.toString()?.trim().orEmpty()
+        val itemText = item.text?.toString()?.trim().orEmpty()
         if (itemText.isBlank()) {
             return
         }

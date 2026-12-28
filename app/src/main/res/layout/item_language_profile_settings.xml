@@ -31,16 +31,29 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/inter_variable"
             android:text="ACTIVE"
-            android:textColor="?attr/colorSendBg"
+            android:textColor="?android:attr/textColorPrimary"
             android:textSize="11sp"
             android:textStyle="bold" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/profileRemoveButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="-12dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Remove profile"
+            android:padding="13dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_trash_lucide"
+            app:tint="?android:attr/textColorSecondary" />
     </LinearLayout>
 
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileNameRow"
@@ -79,7 +92,7 @@
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_chevron_right_lucide"
+            android:src="@drawable/ic_chevron_down_lucide"
             app:tint="?android:attr/textColorPrimary" />
     </LinearLayout>
 
@@ -87,7 +100,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileLayoutRow"
@@ -126,7 +139,7 @@
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_chevron_right_lucide"
+            android:src="@drawable/ic_chevron_down_lucide"
             app:tint="?android:attr/textColorPrimary" />
     </LinearLayout>
 
@@ -134,7 +147,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileLanguageRow"
@@ -170,7 +183,7 @@
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_chevron_right_lucide"
+            android:src="@drawable/ic_chevron_down_lucide"
             app:tint="?android:attr/textColorPrimary" />
     </LinearLayout>
 
@@ -178,7 +191,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileLeftKeysRow"
@@ -217,7 +230,7 @@
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_chevron_right_lucide"
+            android:src="@drawable/ic_chevron_down_lucide"
             app:tint="?android:attr/textColorPrimary" />
     </LinearLayout>
 
@@ -225,7 +238,7 @@
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:alpha="0.2"
-        android:background="?android:attr/textColorPrimary" />
+        android:background="?attr/colorKeyText" />
 
     <LinearLayout
         android:id="@+id/profileRightKeysRow"
@@ -264,7 +277,7 @@
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_chevron_right_lucide"
+            android:src="@drawable/ic_chevron_down_lucide"
             app:tint="?android:attr/textColorPrimary" />
     </LinearLayout>
 </LinearLayout>

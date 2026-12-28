@@ -47,29 +47,34 @@ enum class KeyboardFontMode(val value: String) {
 enum class AiProvider(val value: String) {
     GEMINI("gemini"),
     ANTHROPIC("anthropic"),
+    CHATGPT("chatgpt"),
     OPENAI_COMPATIBLE("openai_compatible")
 }
 
 enum class GeminiModel(val modelId: String, val displayName: String) {
+    GEMINI_3_8_FLASH("gemini-3.8-flash", "Gemini 3.8 Flash"),
     GEMINI_3_6_FLASH("gemini-3.6-flash", "Gemini 3.6 Flash"),
     GEMINI_3_5_FLASH("gemini-3.5-flash", "Gemini 3.5 Flash"),
     GEMINI_3_5_FLASH_LITE("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite");
 
     companion object {
         fun fromId(raw: String?): GeminiModel {
-            return entries.firstOrNull { it.modelId == raw } ?: GEMINI_3_6_FLASH
+            return entries.firstOrNull { it.modelId == raw } ?: GEMINI_3_8_FLASH
         }
     }
 }
 
 enum class AnthropicModel(val modelId: String, val displayName: String) {
+    CLAUDE_SONNET_5_6("claude-sonnet-5-6", "Claude Sonnet 5.6"),
+    CLAUDE_HAIKU_5_5("claude-haiku-5-5", "Claude Haiku 5.5"),
+    CLAUDE_OPUS_5_6("claude-opus-5-6", "Claude Opus 5.6"),
     CLAUDE_SONNET_5("claude-sonnet-5", "Claude Sonnet 5"),
     CLAUDE_HAIKU_4_5("claude-haiku-4-5", "Claude Haiku 4.5"),
     CLAUDE_OPUS_5("claude-opus-5", "Claude Opus 5");
 
     companion object {
         fun fromId(raw: String?): AnthropicModel {
-            return entries.firstOrNull { it.modelId == raw } ?: CLAUDE_SONNET_5
+            return entries.firstOrNull { it.modelId == raw } ?: CLAUDE_SONNET_5_6
         }
     }
 }
@@ -111,7 +116,25 @@ enum class HapticMode(val value: String) {
 
 enum class LanguageProfileSlot(val value: String) {
     A("a"),
-    B("b")
+    B("b"),
+    C("c"),
+    D("d"),
+    E("e"),
+    F("f");
+
+    companion object {
+        const val MIN_PROFILES = 2
+
+        /** Profiles A and B always existed, so installs without a stored list keep both. */
+        fun parse(raw: String?): List<LanguageProfileSlot> {
+            val values = raw.orEmpty().split(',')
+            return entries.filter { it.value in values }.takeIf { it.size >= MIN_PROFILES } ?: listOf(A, B)
+        }
+
+        fun next(slots: List<LanguageProfileSlot>, active: LanguageProfileSlot): LanguageProfileSlot {
+            return slots[(slots.indexOf(active) + 1) % slots.size]
+        }
+    }
 }
 
 data class LanguageProfile(
@@ -122,6 +145,13 @@ data class LanguageProfile(
     val leftKeyModes: List<BottomKeyMode>,
     val rightKeyModes: List<BottomKeyMode>
 )
+
+internal fun KeyboardLanguageMode.label() = when (this) {
+    KeyboardLanguageMode.FRENCH -> "French"
+    KeyboardLanguageMode.ENGLISH -> "English"
+    KeyboardLanguageMode.BOTH -> "French + English"
+    KeyboardLanguageMode.DISABLED -> "Disabled"
+}
 
 internal fun resolveLanguageProfileDisplayName(
     customName: String,
@@ -151,17 +181,11 @@ object KeyboardModeSettings {
     private const val KEY_OPENAI_MODEL = "openai_compatible_model"
     private const val KEY_OPENAI_API_KEY = "openai_compatible_api_key"
     private const val KEY_HAPTIC_MODE = "haptic_mode"
+    private const val KEY_KLIPY_API_KEY = "klipy_api_key"
     private const val KEY_LANGUAGE_PROFILES_INITIALIZED = "language_profiles_initialized"
     private const val KEY_LANGUAGE_PROFILE_KEYS_INITIALIZED = "language_profile_keys_initialized"
     private const val KEY_ACTIVE_LANGUAGE_PROFILE = "active_language_profile"
-    private const val KEY_PROFILE_A_LAYOUT = "language_profile_a_layout"
-    private const val KEY_PROFILE_A_NAME = "language_profile_a_name"
-    private const val KEY_PROFILE_A_LANGUAGE = "language_profile_a_language"
-    private const val KEY_PROFILE_A_QWERTY = "language_profile_a_qwerty"
-    private const val KEY_PROFILE_B_LAYOUT = "language_profile_b_layout"
-    private const val KEY_PROFILE_B_NAME = "language_profile_b_name"
-    private const val KEY_PROFILE_B_LANGUAGE = "language_profile_b_language"
-    private const val KEY_PROFILE_B_QWERTY = "language_profile_b_qwerty"
+    private const val KEY_LANGUAGE_PROFILE_SLOTS = "language_profile_slots"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_FONT_MODE = "font_mode"
     private const val KEY_WORD_PREDICTION_ENABLED = "word_prediction_enabled"
@@ -351,11 +375,24 @@ object KeyboardModeSettings {
             .apply()
     }
 
+    fun loadKlipyApiKey(context: Context): String {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_KLIPY_API_KEY, "").orEmpty()
+    }
+
+    fun saveKlipyApiKey(context: Context, value: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_KLIPY_API_KEY, value.trim())
+            .apply()
+    }
+
     fun loadAiProvider(context: Context): AiProvider {
         return when (
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_AI_PROVIDER, AiProvider.GEMINI.value)
         ) {
+            AiProvider.CHATGPT.value -> AiProvider.CHATGPT
             AiProvider.ANTHROPIC.value -> AiProvider.ANTHROPIC
             AiProvider.OPENAI_COMPATIBLE.value -> AiProvider.OPENAI_COMPATIBLE
             else -> AiProvider.GEMINI
@@ -371,7 +408,7 @@ object KeyboardModeSettings {
 
     fun loadGeminiModel(context: Context): GeminiModel {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_GEMINI_MODEL, GeminiModel.GEMINI_3_6_FLASH.modelId)
+            .getString(KEY_GEMINI_MODEL, GeminiModel.GEMINI_3_8_FLASH.modelId)
         return GeminiModel.fromId(raw)
     }
 
@@ -384,7 +421,7 @@ object KeyboardModeSettings {
 
     fun loadAnthropicModel(context: Context): AnthropicModel {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_ANTHROPIC_MODEL, AnthropicModel.CLAUDE_SONNET_5.modelId)
+            .getString(KEY_ANTHROPIC_MODEL, AnthropicModel.CLAUDE_SONNET_5_6.modelId)
         return AnthropicModel.fromId(raw)
     }
 
@@ -470,11 +507,66 @@ object KeyboardModeSettings {
             .apply()
     }
 
-    fun loadLanguageProfiles(context: Context): Pair<LanguageProfile, LanguageProfile> {
+    fun loadLanguageProfileSlots(context: Context): List<LanguageProfileSlot> {
+        return LanguageProfileSlot.parse(
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_LANGUAGE_PROFILE_SLOTS, null)
+        )
+    }
+
+    fun loadLanguageProfiles(context: Context): Map<LanguageProfileSlot, LanguageProfile> {
         ensureLanguageProfiles(context)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return loadLanguageProfile(context, prefs, LanguageProfileSlot.A) to
-            loadLanguageProfile(context, prefs, LanguageProfileSlot.B)
+        return loadLanguageProfileSlots(context).associateWith { loadLanguageProfile(context, prefs, it) }
+    }
+
+    fun profileDisplayName(context: Context, profile: LanguageProfile): String {
+        val layoutName = LayoutPackManager.listInstalled(context)
+            .firstOrNull { it.id == profile.layoutPackId }?.displayName ?: profile.layoutPackId
+        return resolveLanguageProfileDisplayName(profile.customName, layoutName)
+    }
+
+    fun profileLanguageLabel(context: Context, slot: LanguageProfileSlot, profile: LanguageProfile): String {
+        return PackCatalog.active(context, slot)?.name ?: profile.languageMode.label()
+    }
+
+    /** Adds a profile that starts as a copy of the active one. */
+    fun addLanguageProfile(context: Context): LanguageProfileSlot? {
+        ensureLanguageProfiles(context)
+        val slots = loadLanguageProfileSlots(context)
+        val target = LanguageProfileSlot.entries.firstOrNull { it !in slots } ?: return null
+        val source = loadActiveLanguageProfileSlot(context)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val profile = loadLanguageProfile(context, prefs, source)
+        val editor = prefs.edit()
+            .putString(profileNameKey(target), "")
+            .putString(profileLayoutKey(target), profile.layoutPackId)
+            .putString(profileLanguageKey(target), profile.languageMode.value)
+            .putBoolean(profileQwertyKey(target), profile.qwertyLike)
+        for (isLeft in listOf(true, false)) {
+            val modes = if (isLeft) profile.leftKeyModes else profile.rightKeyModes
+            editor
+                .putString(profileBottomOptionKey(target, isLeft, true), modes[0].value)
+                .putString(profileBottomOptionKey(target, isLeft, false), modes[1].value)
+                .putString(
+                    profileCurrentBottomModeKey(target, isLeft),
+                    loadProfileCurrentBottomMode(prefs, source, isLeft, modes).value
+                )
+        }
+        editor.putString(KEY_LANGUAGE_PROFILE_SLOTS, (slots + target).joinToString(",") { it.value }).apply()
+        PackCatalog.select(context, PackCatalog.active(context, source), target)
+        return target
+    }
+
+    fun removeLanguageProfile(context: Context, slot: LanguageProfileSlot): Boolean {
+        val remaining = loadLanguageProfileSlots(context) - slot
+        if (remaining.size < LanguageProfileSlot.MIN_PROFILES) return false
+        val wasActive = loadActiveLanguageProfileSlot(context) == slot
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_LANGUAGE_PROFILE_SLOTS, remaining.joinToString(",") { it.value })
+            .apply()
+        if (wasActive) applyLanguageProfile(context, remaining.first())
+        return true
     }
 
     fun saveLanguageProfile(
@@ -546,23 +638,19 @@ object KeyboardModeSettings {
 
     fun loadActiveLanguageProfileSlot(context: Context): LanguageProfileSlot {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_ACTIVE_LANGUAGE_PROFILE, LanguageProfileSlot.A.value)
-        return if (raw == LanguageProfileSlot.B.value) {
-            LanguageProfileSlot.B
-        } else {
-            LanguageProfileSlot.A
-        }
+            .getString(KEY_ACTIVE_LANGUAGE_PROFILE, null)
+        val slots = loadLanguageProfileSlots(context)
+        return slots.firstOrNull { it.value == raw } ?: slots.first()
     }
 
-    fun switchLanguageProfile(context: Context): LanguageProfileSlot {
+    fun switchLanguageProfile(
+        context: Context,
+        target: LanguageProfileSlot = LanguageProfileSlot.next(
+            loadLanguageProfileSlots(context), loadActiveLanguageProfileSlot(context)
+        )
+    ) {
         ensureLanguageProfiles(context)
-        val target = if (loadActiveLanguageProfileSlot(context) == LanguageProfileSlot.A) {
-            LanguageProfileSlot.B
-        } else {
-            LanguageProfileSlot.A
-        }
         applyLanguageProfile(context, target)
-        return target
     }
 
     private fun ensureLanguageProfiles(context: Context) {
@@ -584,12 +672,12 @@ object KeyboardModeSettings {
             prefs.edit()
                 .putBoolean(KEY_LANGUAGE_PROFILES_INITIALIZED, true)
                 .putString(KEY_ACTIVE_LANGUAGE_PROFILE, LanguageProfileSlot.A.value)
-                .putString(KEY_PROFILE_A_LAYOUT, currentPack.id)
-                .putString(KEY_PROFILE_A_LANGUAGE, currentLanguage.value)
-                .putBoolean(KEY_PROFILE_A_QWERTY, currentPack.isQwertyLike)
-                .putString(KEY_PROFILE_B_LAYOUT, secondaryPackId)
-                .putString(KEY_PROFILE_B_LANGUAGE, secondaryLanguage.value)
-                .putBoolean(KEY_PROFILE_B_QWERTY, !currentPack.isQwertyLike)
+                .putString(profileLayoutKey(LanguageProfileSlot.A), currentPack.id)
+                .putString(profileLanguageKey(LanguageProfileSlot.A), currentLanguage.value)
+                .putBoolean(profileQwertyKey(LanguageProfileSlot.A), currentPack.isQwertyLike)
+                .putString(profileLayoutKey(LanguageProfileSlot.B), secondaryPackId)
+                .putString(profileLanguageKey(LanguageProfileSlot.B), secondaryLanguage.value)
+                .putBoolean(profileQwertyKey(LanguageProfileSlot.B), !currentPack.isQwertyLike)
                 .apply()
         }
 
@@ -877,21 +965,13 @@ object KeyboardModeSettings {
         }
     }
 
-    private fun profileLayoutKey(slot: LanguageProfileSlot): String {
-        return if (slot == LanguageProfileSlot.A) KEY_PROFILE_A_LAYOUT else KEY_PROFILE_B_LAYOUT
-    }
+    private fun profileLayoutKey(slot: LanguageProfileSlot) = "language_profile_${slot.value}_layout"
 
-    private fun profileNameKey(slot: LanguageProfileSlot): String {
-        return if (slot == LanguageProfileSlot.A) KEY_PROFILE_A_NAME else KEY_PROFILE_B_NAME
-    }
+    private fun profileNameKey(slot: LanguageProfileSlot) = "language_profile_${slot.value}_name"
 
-    private fun profileLanguageKey(slot: LanguageProfileSlot): String {
-        return if (slot == LanguageProfileSlot.A) KEY_PROFILE_A_LANGUAGE else KEY_PROFILE_B_LANGUAGE
-    }
+    private fun profileLanguageKey(slot: LanguageProfileSlot) = "language_profile_${slot.value}_language"
 
-    private fun profileQwertyKey(slot: LanguageProfileSlot): String {
-        return if (slot == LanguageProfileSlot.A) KEY_PROFILE_A_QWERTY else KEY_PROFILE_B_QWERTY
-    }
+    private fun profileQwertyKey(slot: LanguageProfileSlot) = "language_profile_${slot.value}_qwerty"
 
     private fun profileBottomOptionKey(
         slot: LanguageProfileSlot,

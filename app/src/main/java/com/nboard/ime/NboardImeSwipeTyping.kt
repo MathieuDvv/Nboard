@@ -94,7 +94,7 @@ internal fun NboardImeService.moveCursorRight() {
 }
 
 internal fun NboardImeService.shouldHandleSwipeTyping(): Boolean {
-    if (!swipeTypingEnabled) {
+    if (externalLanguage || !swipeTypingEnabled || !allowWordAssistance()) {
         return false
     }
     if (isNumbersMode || isEmojiMode || isClipboardOpen || isAiMode || isGenerating || isVoiceListening || isVoiceStopping) {
@@ -104,7 +104,7 @@ internal fun NboardImeService.shouldHandleSwipeTyping(): Boolean {
 }
 
 internal fun NboardImeService.isVoiceInputLongPressAvailable(): Boolean {
-    if (!voiceInputEnabled) {
+    if (privateEditor() || !voiceInputEnabled) {
         return false
     }
     if (isNumbersMode || isEmojiMode || isClipboardOpen || isAiMode || isGenerating) {
@@ -118,6 +118,11 @@ internal fun NboardImeService.beginSwipeTyping(anchorView: View, token: String, 
         return false
     }
     if (!shouldHandleSwipeTyping()) {
+        return false
+    }
+    // Two thumbs can overlap on fast taps. Never join their positions into one swipe.
+    if (activeSwipeTypingSession != null) {
+        cancelSwipeTyping()
         return false
     }
     val now = SystemClock.elapsedRealtime()

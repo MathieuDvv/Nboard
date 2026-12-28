@@ -1,8 +1,14 @@
 package com.nboard.ime
 
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.TextView
+import androidx.core.view.children
 import androidx.core.view.isVisible
 
 internal fun NboardImeService.toggleAiMode() {
@@ -26,6 +32,7 @@ internal fun NboardImeService.toggleAiMode() {
 internal fun NboardImeService.toggleEmojiMode() {
     dismissActivePopup()
     isEmojiMode = !isEmojiMode
+    resetMedia()
     if (isEmojiMode) {
         isAiMode = false
         isClipboardOpen = false
@@ -63,28 +70,76 @@ internal fun NboardImeService.performBottomModeTap(mode: BottomKeyMode) {
     }
 }
 
-internal fun NboardImeService.switchQuickLanguageProfile() {
+internal fun NboardImeService.switchQuickLanguageProfile(target: LanguageProfileSlot? = null) {
     closeTransientBottomModePanels()
-    KeyboardModeSettings.switchLanguageProfile(this)
+    if (target == null) KeyboardModeSettings.switchLanguageProfile(this)
+    else KeyboardModeSettings.switchLanguageProfile(this, target)
     activeLayoutPack = LayoutPackManager.resolveActive(this)
     keyboardLanguageMode = KeyboardModeSettings.loadLanguageMode(this)
+    reloadWordModel()
     predictionRenderCache = null
     hasPredictionSuggestions = false
     pendingAutoCorrection = null
     if (isBigramPredictorInitialized()) {
         bigramPredictor.setModeFromKeyboardMode(keyboardLanguageMode)
     }
-    autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
+    if (isAutoCorrectReady()) autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
     reloadBottomModesFromSettings()
     renderKeyRows()
     refreshUi()
-    toast(
-        if (KeyboardModeSettings.loadActiveLanguageProfileSlot(this) == LanguageProfileSlot.A) {
-            "Language profile A"
-        } else {
-            "Language profile B"
-        }
+    val slot = KeyboardModeSettings.loadActiveLanguageProfileSlot(this)
+    toast(profileLabel(slot, KeyboardModeSettings.loadLanguageProfiles(this).getValue(slot)))
+}
+
+private fun NboardImeService.profileLabel(slot: LanguageProfileSlot, profile: LanguageProfile): String {
+    return KeyboardModeSettings.profileDisplayName(this, profile) + " · " +
+        KeyboardModeSettings.profileLanguageLabel(this, slot, profile)
+}
+
+/** Opened by holding the space bar. Slide up to a profile and release. */
+internal fun NboardImeService.showLanguageProfilePopup(anchor: View) {
+    dismissActivePopup()
+    val active = KeyboardModeSettings.loadActiveLanguageProfileSlot(this)
+    val list = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = uiDrawable(R.drawable.bg_variant_popup)
+        setPadding(dp(8), dp(8), dp(8), dp(8))
+    }
+    val slots = mutableListOf<LanguageProfileSlot>()
+    // The active profile sits last, right above the thumb.
+    val profiles = KeyboardModeSettings.loadLanguageProfiles(this).entries.sortedBy { it.key == active }
+    for ((slot, profile) in profiles) {
+        slots += slot
+        list.addView(TextView(this).apply {
+            text = profileLabel(slot, profile) + if (slot == active) "  ✓" else ""
+            applyInterTypeface(this)
+            textSize = 15f
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = resources.displayMetrics.widthPixels - dp(48)
+            gravity = Gravity.CENTER_VERTICAL
+            setTextColor(uiColor(R.color.key_text))
+            setPadding(dp(14), 0, dp(14), 0)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(42)).apply {
+            if (slots.size > 1) topMargin = dp(4)
+        })
+    }
+    val popup = PopupWindow(list, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false).apply {
+        isTouchable = false
+        isClippingEnabled = false
+        elevation = dp(6).toFloat()
+    }
+    activePopupWindow = popup
+    val location = IntArray(2)
+    anchor.getLocationOnScreen(location)
+    showPopupNearTouch(anchor, popup, list, location[0] + anchor.width / 2f, location[1].toFloat())
+    activeSwipePopupSession = SwipePopupSession(
+        optionViews = list.children.toList(),
+        optionActions = slots.map { slot -> if (slot == active) null else ({ switchQuickLanguageProfile(slot) }) },
+        optionEnabled = slots.map { true },
+        selectedIndex = slots.lastIndex
     )
+    highlightSwipePopupSelection(slots.lastIndex)
 }
 
 private fun NboardImeService.closeTransientBottomModePanels() {
@@ -132,6 +187,7 @@ internal fun NboardImeService.refreshUi() {
     setVisibleAnimated(aiPromptRow, isAiMode)
     setVisibleAnimated(clipboardPanel, isClipboardOpen && !isEmojiMode)
     setVisibleAnimated(emojiPanel, isEmojiMode)
+    keyboardRoot.findViewById<View>(R.id.autofillStrip).isVisible = showingAutofill()
     setVisibleAnimated(recentClipboardRow, shouldShowRecentClipboardRow())
     setVisibleAnimated(predictionRow, shouldShowPredictionRow() && hasPredictionSuggestions)
     setVisibleAnimated(keyRowsContainer, !isClipboardOpen && (!isEmojiMode || isEmojiSearchMode))
@@ -146,9 +202,21 @@ internal fun NboardImeService.refreshUi() {
     applyBottomRowLayoutForClipboard(isClipboardOpen)
 
     modeSwitchButton.text = if (isNumbersMode || isEmojiMode) "ABC" else "123"
-    emojiSearchPill.isVisible = isEmojiMode && isEmojiSearchMode
-    emojiSuggestionsScroll.isVisible = isEmojiMode && isEmojiSearchMode
-    emojiGridScroll.isVisible = isEmojiMode && !isEmojiSearchMode
+    refreshMediaPanel()
+    val inMedia = media.kind != null
+    emojiSearchPill.isVisible = isEmojiMode
+    emojiSearchInput.isFocusableInTouchMode = isEmojiSearchMode
+    emojiSearchInput.isFocusable = isEmojiSearchMode
+    val (searchIcon, searchLabel) = when {
+        inMedia && !isEmojiSearchMode && media.query.isNotEmpty() -> R.drawable.ic_x_lucide to "Clear search"
+        inMedia -> R.drawable.ic_search_lucide to "Search"
+        isEmojiSearchMode -> R.drawable.ic_smile_lucide to "Browse emoji"
+        else -> R.drawable.ic_search_lucide to "Search emoji"
+    }
+    emojiSearchIconButton.contentDescription = searchLabel
+    setIcon(emojiSearchIconButton, searchIcon, R.color.ai_text)
+    emojiSuggestionsScroll.isVisible = isEmojiMode && isEmojiSearchMode && !inMedia
+    emojiGridScroll.isVisible = isEmojiMode && !isEmojiSearchMode && !inMedia
 
     if (gboardLayout) {
         aiModeButton.alpha = if (isEmojiMode || isBottomModeSelected(leftBottomMode)) 1f else 0.84f
@@ -178,6 +246,9 @@ internal fun NboardImeService.refreshUi() {
     } else if (isClipboardOpen) {
         actionButton.background = uiDrawable(R.drawable.bg_special_key)
         setIcon(actionButton, R.drawable.ic_move_left_lucide, R.color.key_text)
+    } else if (inMedia && isEmojiSearchMode) {
+        actionButton.background = uiDrawable(R.drawable.bg_ai_button)
+        setIcon(actionButton, R.drawable.ic_search_lucide, R.color.ai_text)
     } else if (isEmojiMode) {
         actionButton.background = uiDrawable(R.drawable.bg_special_key)
         setIcon(actionButton, R.drawable.ic_move_left_lucide, R.color.key_text)
@@ -386,15 +457,8 @@ internal fun NboardImeService.setVisibleAnimated(view: View, visible: Boolean) {
             return
         }
         view.animate().cancel()
-        view.animate()
-            .alpha(0f)
-            .translationY(dp(4).toFloat())
-            .setDuration(90L)
-            .withEndAction {
-                view.isVisible = false
-                view.alpha = 1f
-                view.translationY = 0f
-            }
-            .start()
+        view.isVisible = false
+        view.alpha = 1f
+        view.translationY = 0f
     }
 }

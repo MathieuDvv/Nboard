@@ -101,10 +101,22 @@ internal fun NboardImeService.isCorrectionSuppressed(source: String, corrected: 
 }
 
 internal fun NboardImeService.recordRejectedCorrection(source: String, corrected: String) {
+    reloadEditedLearning()
     val key = correctionPairKey(normalizeWord(source), normalizeWord(corrected))
     val next = (rejectedCorrections[key] ?: 0) + 1
     rejectedCorrections[key] = next
     saveRejectedCorrections()
+}
+
+/** Settings can forget words while the keyboard is loaded. Its copy wins over ours. */
+internal fun NboardImeService.reloadEditedLearning(): Boolean {
+    if (learnedRevision == LearnedWords.revision) return false
+    learnedRevision = LearnedWords.revision
+    rejectedCorrections.clear()
+    loadRejectedCorrections()
+    loadPredictionLearning()
+    predictionRenderCache = null
+    return true
 }
 
 internal fun NboardImeService.loadRejectedCorrections() {
@@ -212,6 +224,7 @@ internal fun NboardImeService.loadPredictionLearning() {
 }
 
 internal fun NboardImeService.savePredictionLearning(force: Boolean = false) {
+    if (reloadEditedLearning()) return
     if (!force && learningDirtyUpdates <= 0) {
         return
     }
@@ -247,6 +260,7 @@ internal fun NboardImeService.savePredictionLearning(force: Boolean = false) {
 }
 
 internal fun NboardImeService.learnPredictionFromContext(inputConnection: InputConnection) {
+    if (!allowWordAssistance()) return
     val beforeCursor = inputConnection
         .getTextBeforeCursor(LEARNING_CONTEXT_WINDOW, 0)
         ?.toString()
@@ -274,6 +288,7 @@ internal fun NboardImeService.learnPredictionFromContext(inputConnection: InputC
 }
 
 internal fun NboardImeService.recordLearnedTransition(previous: String?, current: String, boost: Int) {
+    if (!allowWordAssistance()) return
     val normalizedCurrent = normalizeWord(current)
     if (normalizedCurrent.length < 2) {
         return
@@ -290,6 +305,7 @@ internal fun NboardImeService.recordLearnedTransition(previous: String?, current
 }
 
 internal fun NboardImeService.recordLearnedTrigram(previous2: String?, previous1: String?, current: String, boost: Int) {
+    if (!allowWordAssistance()) return
     val normalizedCurrent = normalizeWord(current)
     if (normalizedCurrent.length < 2) {
         return

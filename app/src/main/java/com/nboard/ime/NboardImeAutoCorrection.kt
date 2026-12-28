@@ -11,7 +11,7 @@ private val FRENCH_ELISION_PREFIXES = setOf('c', 'd', 'j', 'l', 'm', 'n', 's', '
 
 internal fun NboardImeService.commitWordPrediction(predictedWord: String) {
     val word = predictedWord.trim()
-    if (word.isBlank() || isAiMode || isClipboardOpen || isEmojiMode) {
+    if (!allowWordAssistance() || word.isBlank() || isAiMode || isClipboardOpen || isEmojiMode) {
         return
     }
 
@@ -154,16 +154,15 @@ internal fun NboardImeService.buildLexicon(words: Collection<String>): Lexicon {
 }
 
 internal fun NboardImeService.applyAutoCorrectionBeforeDelimiter(inputConnection: InputConnection): AutoCorrectionResult? {
-    if (keyboardLanguageMode == KeyboardLanguageMode.DISABLED) {
-        return null
-    }
+    if (!externalLanguage && keyboardLanguageMode == KeyboardLanguageMode.DISABLED) return null
+    if (!allowWordAssistance()) return null
     val beforeCursor = inputConnection.getTextBeforeCursor(AUTOCORRECT_CONTEXT_WINDOW, 0)?.toString().orEmpty()
-    val sourceWord = extractTrailingWord(beforeCursor) ?: return null
+    val sourceWord = extractCurrentWordFragment(beforeCursor)
     val normalizedSource = normalizeWord(sourceWord)
     if (normalizedSource.length < 2) {
         return null
     }
-    if (!isKnownWord(normalizedSource)) {
+    if (externalLanguage || !isKnownWord(normalizedSource)) {
         val learnedCount = learnedWordFrequency[normalizedSource] ?: 0
         if (learnedCount >= AUTOCORRECT_LEARNED_WORD_SKIP_THRESHOLD) {
             return null
@@ -171,21 +170,28 @@ internal fun NboardImeService.applyAutoCorrectionBeforeDelimiter(inputConnection
     }
 
     val previousWord = extractPreviousWordForAutoCorrection(beforeCursor, sourceWord)
-    val contextLanguage = detectContextLanguage(beforeCursor)
-    var suggestion = lookupTypoCorrection(normalizedSource, contextLanguage)
+    val contextLanguage = if (externalLanguage) null else detectContextLanguage(beforeCursor)
+    var suggestion = if (externalLanguage) {
+        tinyModel?.correction(normalizedSource) ?: return null
+    } else {
+        lookupTypoCorrection(normalizedSource, contextLanguage)
+    }
 
-    if (suggestion == null) {
+    if (suggestion == null && isAutoCorrectReady()) {
         autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
         val startNanos = SystemClock.elapsedRealtimeNanos()
         suggestion = autoCorrectEngine.correct(normalizedSource, previousWord)
         val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startNanos) / 1_000_000L
         if (elapsedMs > AUTOCORRECT_SLOW_LOG_THRESHOLD_MS) {
-            Log.w(TAG, "Autocorrect took ${elapsedMs}ms for '$normalizedSource'")
+            Log.w(TAG, "Autocorrect took ${elapsedMs}ms")
         }
     }
 
     if (suggestion == null && shouldRunDictionaryApostropheFallback(normalizedSource)) {
         suggestion = findBestDictionaryCorrection(normalizedSource, contextLanguage)
+    }
+    if (suggestion == null && normalizedSource.length >= 5 && !isKnownWord(normalizedSource)) {
+        suggestion = tinyModel?.correction(normalizedSource)
     }
     suggestion = suggestion?.let(::normalizeWord) ?: return null
     if (!isAutoCorrectionCandidateUsable(normalizedSource, suggestion)) {

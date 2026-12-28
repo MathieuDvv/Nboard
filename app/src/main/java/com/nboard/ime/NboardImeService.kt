@@ -9,11 +9,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.icu.lang.UCharacter
 import android.icu.lang.UProperty
 import android.icu.text.BreakIterator
@@ -115,12 +117,12 @@ class NboardImeService : InputMethodService() {
     internal lateinit var emojiSuggestionsScroll: HorizontalScrollView
     internal lateinit var emojiMostUsedRow: LinearLayout
     internal lateinit var emojiSearchInput: EditText
-    internal lateinit var emojiGridScroll: HorizontalScrollView
-    internal lateinit var emojiRecentColumn: LinearLayout
-    internal lateinit var emojiRecentDivider: View
-    internal lateinit var emojiGridRow1: LinearLayout
-    internal lateinit var emojiGridRow2: LinearLayout
-    internal lateinit var emojiGridRow3: LinearLayout
+    internal lateinit var emojiGridScroll: android.widget.GridView
+    internal lateinit var mediaSwitch: LinearLayout
+    internal lateinit var mediaPanel: View
+    internal lateinit var stickerSources: LinearLayout
+    internal lateinit var mediaGrid: androidx.recyclerview.widget.RecyclerView
+    internal lateinit var mediaStatus: TextView
 
     internal lateinit var recentClipboardRow: LinearLayout
     internal lateinit var recentClipboardChip: AppCompatButton
@@ -157,6 +159,7 @@ class NboardImeService : InputMethodService() {
     internal var isSymbolsSubmenuOpen = false
     internal var isEmojiMode = false
     internal var isEmojiSearchMode = false
+    internal val media = MediaState()
     internal var inlineInputTarget = InlineInputTarget.NONE
 
     internal var leftBottomMode = BottomKeyMode.AI
@@ -164,6 +167,10 @@ class NboardImeService : InputMethodService() {
     internal var leftBottomModeOptions = listOf(BottomKeyMode.AI, BottomKeyMode.EMOJI)
     internal var rightBottomModeOptions = listOf(BottomKeyMode.CLIPBOARD, BottomKeyMode.EMOJI)
     internal var activeLayoutPack = LayoutPackManager.defaultPack()
+    internal var modelKey: String? = null
+    internal var modelJob: Job? = null
+    internal var tinyModel: TinyWordModel? = null
+    internal var externalLanguage = false
     internal var keyboardLanguageMode = KeyboardLanguageMode.FRENCH
     private var keyboardFontMode = KeyboardFontMode.INTER
     private var appThemeMode = AppThemeMode.SYSTEM
@@ -181,11 +188,11 @@ class NboardImeService : InputMethodService() {
     internal val emojiRecents = ArrayDeque<String>()
     internal val emojiSearchIndex = mutableMapOf<String, String>()
     internal val allEmojiCatalog = mutableListOf<String>()
-    internal var emojiGridLoadedCount = 0
     internal val rejectedCorrections = mutableMapOf<String, Int>()
     internal val learnedWordFrequency = mutableMapOf<String, Int>()
     internal val learnedBigramFrequency = mutableMapOf<String, Int>()
     internal val learnedTrigramFrequency = mutableMapOf<String, Int>()
+    internal var learnedRevision = LearnedWords.revision
     internal var learningDirtyUpdates = 0
     @Volatile
     internal var englishLexicon = Lexicon.empty()
@@ -195,6 +202,8 @@ class NboardImeService : InputMethodService() {
     internal lateinit var bigramPredictor: BigramPredictor
 
     internal var activePopupWindow: PopupWindow? = null
+    private var messageWindow: PopupWindow? = null
+    internal var releaseHeldKey: (() -> Unit)? = null
     internal var activeVariantSession: VariantSelectionSession? = null
     internal var activeSwipePopupSession: SwipePopupSession? = null
     internal var pendingAutoCorrection: AutoCorrectionUndo? = null
@@ -204,6 +213,9 @@ class NboardImeService : InputMethodService() {
     internal var voiceGlowAnimator: ValueAnimator? = null
     internal var voiceActionPulseAnimator: ValueAnimator? = null
     internal var voiceActionPulseForStopping = false
+    internal var clipboardGeneration = 0L
+    internal var clipboardIdentity: Triple<Long?, Uri?, String?>? = null
+    internal val imageHistory = mutableListOf<Pair<Uri, Bitmap>>()
     internal var latestClipboardText: String? = null
     internal var latestClipboardImageUri: Uri? = null
     internal var latestClipboardImageMimeType: String? = null
@@ -236,13 +248,19 @@ class NboardImeService : InputMethodService() {
         keyboardUiContext = this
         clipboardHistoryStore = ClipboardHistoryStore(this)
         reloadTypingSettings()
-        autoCorrectEngine = AutoCorrect(this)
-        autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
-        bigramPredictor = BigramPredictor(this)
-        bigramPredictor.setModeFromKeyboardMode(keyboardLanguageMode)
-        serviceScope.launch(Dispatchers.Default) {
-            autoCorrectEngine.preload()
-            bigramPredictor.preload()
+        // Publish fully loaded engines on the UI thread. A cold keyboard must
+        // never wait on the dictionary loader's lock just to set its language.
+        serviceScope.launch {
+            autoCorrectEngine = withContext(Dispatchers.Default) {
+                AutoCorrect(this@NboardImeService).apply { preload() }
+            }
+            autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
+            bigramPredictor = withContext(Dispatchers.Default) {
+                BigramPredictor(this@NboardImeService).apply { preload() }
+            }
+            bigramPredictor.setModeFromKeyboardMode(keyboardLanguageMode)
+            predictionRenderCache = null
+            if (isAiModeButtonInitialized()) refreshUi()
         }
 
         reloadBottomModesFromSettings()
@@ -263,6 +281,7 @@ class NboardImeService : InputMethodService() {
             getSystemService(VIBRATOR_SERVICE) as? Vibrator
         }
 
+        java.io.File(cacheDir, "clipboard-images").listFiles()?.forEach { it.delete() }
         clipboardManager = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
         clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
         captureClipboardPrimary()
@@ -277,6 +296,7 @@ class NboardImeService : InputMethodService() {
         recentClipboardExpiryJob?.cancel()
         clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
         serviceScope.cancel()
+        mediaDirectory(deleteBefore = Long.MAX_VALUE)
         super.onDestroy()
     }
 
@@ -305,8 +325,72 @@ class NboardImeService : InputMethodService() {
         }
     }
 
+    private var autofillGeneration = 0
+
+    internal fun showingAutofill(): Boolean =
+        ::keyboardRoot.isInitialized && keyboardRoot.findViewById<LinearLayout>(R.id.autofillItems).childCount > 0 &&
+            !isClipboardOpen && !isEmojiMode && !isAiMode
+
+    private fun clearAutofill() {
+        autofillGeneration++
+        if (!::keyboardRoot.isInitialized) return
+        keyboardRoot.findViewById<LinearLayout>(R.id.autofillItems).removeAllViews()
+        keyboardRoot.findViewById<View>(R.id.autofillStrip).visibility = View.GONE
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: android.os.Bundle): android.view.inputmethod.InlineSuggestionsRequest {
+        val style = androidx.autofill.inline.UiVersions.newStylesBuilder()
+            .addStyle(androidx.autofill.inline.v1.InlineSuggestionUi.newStyleBuilder().build()).build()
+        val spec = android.widget.inline.InlinePresentationSpec.Builder(
+            android.util.Size(dp(40), dp(40)), android.util.Size(dp(280), dp(40))
+        ).setStyle(style).build()
+        return android.view.inputmethod.InlineSuggestionsRequest.Builder(listOf(spec))
+            .setMaxSuggestionCount(6).build()
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    override fun onInlineSuggestionsResponse(response: android.view.inputmethod.InlineSuggestionsResponse): Boolean {
+        clearAutofill()
+        if (!::keyboardRoot.isInitialized || !isAiModeButtonInitialized()) return false
+        val generation = autofillGeneration
+        val items = keyboardRoot.findViewById<LinearLayout>(R.id.autofillItems)
+        refreshUi()
+        // The provider owns each surface and handles selection. Never read credentials.
+        response.inlineSuggestions.forEachIndexed { index, suggestion ->
+            try {
+                suggestion.inflate(this, android.util.Size(-2, dp(40)), mainExecutor) { chip ->
+                    if (generation == autofillGeneration && chip != null && items.isAttachedToWindow) {
+                        chip.tag = index
+                        var position = 0
+                        while (position < items.childCount && (items.getChildAt(position).tag as Int) < index) position++
+                        items.addView(chip, position, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(6) })
+                        refreshUi()
+                    }
+                }
+            } catch (_: RuntimeException) {
+                // A provider can invalidate a surface during a focus change.
+            }
+        }
+        return true
+    }
+
+    override fun onFinishInput() {
+        media.inserting?.cancel()
+        clearAutofill()
+        super.onFinishInput()
+    }
+
     override fun onStartInput(editorInfo: EditorInfo?, restarting: Boolean) {
         super.onStartInput(editorInfo, restarting)
+        // An image still downloading belongs to the previous conversation.
+        if (!restarting) media.inserting?.cancel()
+        clearAutofill()
+        if (isPasswordInputType(editorInfo?.inputType ?: 0)) {
+            isClipboardOpen = false
+            isEmojiMode = false
+            isAiMode = false
+        }
         manualShiftMode = ShiftMode.OFF
         isAutoShiftEnabled = true
         lastShiftTapAtMs = 0L
@@ -328,6 +412,8 @@ class NboardImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        reloadEditedLearning()
+        captureClipboardPrimary()
         updateSmartTypingBehavior(info)
         reloadTypingSettings()
         reloadBottomModesFromSettings()
@@ -352,7 +438,10 @@ class NboardImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        messageWindow?.dismiss()
         super.onFinishInputView(finishingInput)
+        savePredictionLearning()
+        clearAutofill()
         dismissActivePopup()
         stopAiProcessingAnimations()
         stopVoiceInput(forceCancel = true)
@@ -388,6 +477,7 @@ class NboardImeService : InputMethodService() {
         appThemeMode = KeyboardModeSettings.loadThemeMode(this)
         activeLayoutPack = LayoutPackManager.resolveActive(this)
         keyboardLanguageMode = KeyboardModeSettings.loadLanguageMode(this)
+        reloadWordModel()
         if (::autoCorrectEngine.isInitialized) {
             autoCorrectEngine.setModeFromKeyboardMode(keyboardLanguageMode)
         }
@@ -418,6 +508,7 @@ class NboardImeService : InputMethodService() {
                     model = KeyboardModeSettings.loadGeminiModel(this).modelId
                 )
             }
+            AiProvider.CHATGPT -> ChatSession(this)
             AiProvider.ANTHROPIC -> AnthropicClient(
                 apiKey = KeyboardModeSettings.loadAnthropicApiKey(this),
                 model = KeyboardModeSettings.loadAnthropicModel(this).modelId
@@ -537,11 +628,11 @@ class NboardImeService : InputMethodService() {
         emojiMostUsedRow = root.findViewById(R.id.emojiMostUsedRow)
         emojiSearchInput = root.findViewById(R.id.emojiSearchInput)
         emojiGridScroll = root.findViewById(R.id.emojiGridScroll)
-        emojiRecentColumn = root.findViewById(R.id.emojiRecentColumn)
-        emojiRecentDivider = root.findViewById(R.id.emojiRecentDivider)
-        emojiGridRow1 = root.findViewById(R.id.emojiGridRow1)
-        emojiGridRow2 = root.findViewById(R.id.emojiGridRow2)
-        emojiGridRow3 = root.findViewById(R.id.emojiGridRow3)
+        mediaSwitch = root.findViewById(R.id.mediaSwitch)
+        mediaPanel = root.findViewById(R.id.mediaPanel)
+        stickerSources = root.findViewById(R.id.stickerSources)
+        mediaGrid = root.findViewById(R.id.mediaGrid)
+        mediaStatus = root.findViewById(R.id.mediaStatus)
 
         recentClipboardRow = root.findViewById(R.id.recentClipboardRow)
         recentClipboardChip = root.findViewById(R.id.recentClipboardChip)
@@ -583,7 +674,6 @@ class NboardImeService : InputMethodService() {
         row3.isMotionEventSplittingEnabled = true
         bottomRow.isMotionEventSplittingEnabled = true
 
-        emojiGridLoadedCount = 0
     }
 
     private fun applyTypographyAndIcons() {
@@ -706,23 +796,13 @@ class NboardImeService : InputMethodService() {
                 renderEmojiSuggestions()
             }
         }
-        emojiSearchInput.setOnFocusChangeListener { _, hasFocus ->
-            when {
-                hasFocus && isEmojiSearchActive() -> inlineInputTarget = InlineInputTarget.EMOJI_SEARCH
-                !hasFocus && inlineInputTarget == InlineInputTarget.EMOJI_SEARCH -> inlineInputTarget = InlineInputTarget.NONE
-            }
+        emojiSearchInput.showSoftInputOnFocus = false
+        emojiSearchInput.setOnClickListener { if (!isEmojiSearchMode) toggleEmojiSearch() }
+        emojiSearchPill.setOnClickListener { if (!isEmojiSearchMode) toggleEmojiSearch() }
+        emojiSearchIconButton.setOnClickListener {
+            if (media.query.isNotEmpty() && !isEmojiSearchMode) submitMediaSearch("") else toggleEmojiSearch()
         }
-        emojiSearchInput.setOnClickListener {
-            if (isEmojiSearchActive()) {
-                inlineInputTarget = InlineInputTarget.EMOJI_SEARCH
-            }
-        }
-        emojiGridScroll.setOnScrollChangeListener { _, scrollX, _, _, _ ->
-            val body = emojiGridScroll.getChildAt(0) ?: return@setOnScrollChangeListener
-            if (scrollX + emojiGridScroll.width >= body.width - dp(96)) {
-                appendEmojiGridChunk(EMOJI_GRID_CHUNK_SIZE)
-            }
-        }
+        setupMediaPanel()
 
         bindPressAction(recentClipboardChip) {
             val text = latestClipboardText.orEmpty()
@@ -818,15 +898,7 @@ class NboardImeService : InputMethodService() {
             tapOnDown = false
         ) {
             if (isEmojiMode) {
-                isEmojiSearchMode = !isEmojiSearchMode
-                if (isEmojiSearchMode) {
-                    inlineInputTarget = InlineInputTarget.NONE
-                } else {
-                    clearInlinePromptFocus()
-                    emojiSearchInput.text?.clear()
-                }
-                renderEmojiSuggestions()
-                refreshUi()
+                toggleEmojiSearch()
                 return@configureKeyTouch
             }
             performBottomModeTap(leftBottomMode)
@@ -903,6 +975,8 @@ class NboardImeService : InputMethodService() {
                 submitAiPrompt()
             } else if (isClipboardOpen) {
                 deleteOneCharacter()
+            } else if (media.kind != null && isEmojiSearchMode) {
+                submitMediaSearch()
             } else if (isEmojiMode) {
                 deleteOneCharacter()
             } else {
@@ -943,6 +1017,7 @@ class NboardImeService : InputMethodService() {
 
     internal fun renderKeyRows() {
         isNumberRowEnabled = KeyboardModeSettings.loadNumberRowEnabled(this)
+        keyboardRoot.findViewById<KeyboardBody>(R.id.keyboardBody).numberRow = isNumberRowEnabled
         dismissActivePopup()
         activeSwipeTypingSession = null
         swipeLetterKeyByView.clear()
@@ -1029,7 +1104,7 @@ class NboardImeService : InputMethodService() {
 
         row2.translationX = 0f
         addTextKeys(row1, alphaRow1, shiftAware = true, topNumberVariants = topNumberVariants)
-        if (isQwertyLayoutActive()) {
+        if (isQwertyLayoutActive() && alphaRow2.size < alphaRow1.size) {
             val insetPx = resolveQwertySecondRowInsetPx()
             addRowInsetSpacer(row2, insetPx, addTrailingGap = true)
             addTextKeys(row2, alphaRow2, shiftAware = true, includeEndSpacing = true)
@@ -1109,12 +1184,6 @@ class NboardImeService : InputMethodService() {
                 forcedVariant = forcedTopVariant,
                 allowForcedDigitVariant = !isNumberRowEnabled
             )
-            val keyTapOnDown = when {
-                longPress != null -> false
-                swipeTypingEnabled && swipeToken != null -> false
-                else -> true
-            }
-
             val keyView = addSpecialKey(
                 row = row,
                 label = displayLabel,
@@ -1124,7 +1193,7 @@ class NboardImeService : InputMethodService() {
                 weight = keyWeight,
                 longPressAction = longPress,
                 swipeToken = swipeToken,
-                tapOnDown = keyTapOnDown,
+                tapOnDown = false,
                 isLast = isLast
             ) {
                 val committed = if (shiftAware && isShiftActive()) {
@@ -1366,8 +1435,10 @@ class NboardImeService : InputMethodService() {
                 }
                 val loc = IntArray(2)
                 view.getLocationOnScreen(loc)
-                val centerX = loc[0] + view.width / 2f
-                val distance = kotlin.math.abs(centerX - rawX)
+                val distance = kotlin.math.hypot(
+                    loc[0] + view.width / 2f - rawX,
+                    loc[1] + view.height / 2f - rawY
+                )
                 if (distance < nearestDistance) {
                     nearestDistance = distance
                     selected = index
@@ -1388,6 +1459,8 @@ class NboardImeService : InputMethodService() {
             view.background = uiDrawable(
                 if (selected) R.drawable.bg_popup_option_selected else R.drawable.bg_popup_option
             )
+            // White text is hard to read on the yellow highlight.
+            (view as? TextView)?.setTextColor(if (selected) Color.BLACK else uiColor(R.color.key_text))
         }
     }
 
@@ -1586,7 +1659,7 @@ class NboardImeService : InputMethodService() {
     }
 
     internal fun isEmojiSearchInputActive(): Boolean {
-        return isEmojiSearchActive() && inlineInputTarget == InlineInputTarget.EMOJI_SEARCH
+        return isEmojiSearchActive()
     }
 
     internal fun clearInlinePromptFocus() {
@@ -1707,11 +1780,13 @@ class NboardImeService : InputMethodService() {
 
     internal fun isKeyboardRootInitialized(): Boolean = this::keyboardRoot.isInitialized
 
-    internal fun isEmojiGridInitialized(): Boolean = this::emojiGridRow1.isInitialized
 
+    internal fun isEmojiGridInitialized() = ::emojiGridScroll.isInitialized
     internal fun isEmojiMostUsedRowInitialized(): Boolean = this::emojiMostUsedRow.isInitialized
 
     internal fun isPredictionRowInitialized(): Boolean = this::predictionRow.isInitialized
+
+    internal fun isAutoCorrectReady(): Boolean = ::autoCorrectEngine.isInitialized
 
     internal fun isBigramPredictorInitialized(): Boolean = this::bigramPredictor.isInitialized
 
@@ -1723,8 +1798,36 @@ class NboardImeService : InputMethodService() {
         return this::leftPunctuationButton.isInitialized && this::rightPunctuationButton.isInitialized
     }
 
+    /** Android 13+ hides toasts from keyboards without notification access, so messages show over the keys. */
     internal fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        messageWindow?.dismiss()
+        if (!::keyboardRoot.isInitialized || !keyboardRoot.isShown || keyboardRoot.windowToken == null) {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val label = TextView(this).apply {
+            text = message
+            textSize = 14f
+            gravity = Gravity.CENTER
+            typeface = ResourcesCompat.getFont(this@NboardImeService, R.font.inter_variable)
+            maxWidth = keyboardRoot.width - dp(32)
+            setTextColor(uiColor(R.color.ai_text))
+            background = GradientDrawable().apply {
+                setColor(uiColor(R.color.ai_bg))
+                cornerRadius = dp(20).toFloat()
+            }
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val popup = PopupWindow(label, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false)
+        popup.isTouchable = false
+        popup.isClippingEnabled = false
+        popup.elevation = dp(6).toFloat()
+        val origin = IntArray(2).also(keyboardRoot::getLocationInWindow)
+        messageWindow = popup
+        popup.showAtLocation(keyboardRoot, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, origin[1] + keyboardRoot.height / 2)
+        val duration = if (message.length > 40) 4000L else 2500L
+        keyboardRoot.postDelayed({ popup.dismiss() }, duration)
     }
 
 }

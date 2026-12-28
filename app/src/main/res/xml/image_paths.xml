@@ -1,0 +1,4 @@
+<paths>
+    <cache-path name="images" path="clipboard-images/" />
+    <cache-path name="media" path="media/" />
+</paths>

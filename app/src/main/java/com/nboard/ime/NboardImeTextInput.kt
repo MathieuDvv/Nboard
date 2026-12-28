@@ -61,6 +61,10 @@ internal fun NboardImeService.consumeOneShotShiftIfNeeded(committedText: String)
 }
 
 internal fun NboardImeService.refreshAutoShiftFromContext() {
+    if (isPasswordInputType(currentInputEditorInfo?.inputType ?: 0)) {
+        isAutoShiftEnabled = false
+        return
+    }
     if (manualShiftMode != ShiftMode.OFF || isNumbersMode || isEmojiMode || isClipboardOpen || isAiMode) {
         isAutoShiftEnabled = false
         return
@@ -162,12 +166,10 @@ internal fun NboardImeService.deleteOneCharacter() {
         val editable = emojiSearchInput.text
         val start = emojiSearchInput.selectionStart
         val end = emojiSearchInput.selectionEnd
-        if (!editable.isNullOrEmpty() && start >= 0 && end >= 0 && start != end) {
-            val min = minOf(start, end)
-            val max = maxOf(start, end)
-            editable.delete(min, max)
-        } else if (!editable.isNullOrEmpty()) {
-            editable.delete(editable.length - 1, editable.length)
+        if (editable != null && start >= 0 && end >= 0) {
+            val from = if (start == end && start > 0) Character.offsetByCodePoints(editable, start, -1)
+                else minOf(start, end)
+            editable.delete(from, maxOf(start, end))
         }
         return
     }
@@ -257,12 +259,15 @@ internal fun NboardImeService.commitKeyText(text: String) {
     inputConnection.beginBatchEdit()
     try {
         if (text.length == 1 && AUTOCORRECT_TRIGGER_DELIMITERS.contains(text[0])) {
-            autoCorrection = applyAutoCorrectionBeforeDelimiter(inputConnection)
+            if (!hasSelection && nextChar?.let(::isWordChar) != true) {
+                autoCorrection = applyAutoCorrectionBeforeDelimiter(inputConnection)
+            }
         }
 
         inputConnection.commitText(text, 1)
         if (committedChar != null &&
             !hasSelection &&
+            !isPasswordInputType(currentInputEditorInfo?.inputType ?: 0) &&
             autoSpaceAfterPunctuationEnabled &&
             smartTypingBehavior.shouldAutoSpaceAfterChar(
                 char = committedChar,
@@ -305,6 +310,8 @@ internal fun NboardImeService.appendPromptText(text: String) {
 
 internal fun NboardImeService.appendEmojiSearchText(text: String) {
     val editable = emojiSearchInput.text ?: return
-    editable.append(text)
-    emojiSearchInput.setSelection(editable.length)
+    val start = emojiSearchInput.selectionStart.takeIf { it >= 0 } ?: editable.length
+    val end = emojiSearchInput.selectionEnd.takeIf { it >= 0 } ?: start
+    editable.replace(minOf(start, end), maxOf(start, end), text)
+    emojiSearchInput.setSelection(minOf(start, end) + text.length)
 }
