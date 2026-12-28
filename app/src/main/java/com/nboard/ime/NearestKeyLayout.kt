@@ -45,42 +45,66 @@ internal fun nearestKeyRectIndex(
     return bestIndex
 }
 
+/** Sends every finger to its nearest key, on its own, so fast overlapping taps never lose a letter. */
 class NearestKeyLayout @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : LinearLayout(context, attrs) {
-    private var delegatedTarget: View? = null
-    private val containerScreenLocation = IntArray(2)
-    private val targetScreenLocation = IntArray(2)
+    private class Press(val key: View, val downTime: Long, val keyX: Float, val keyY: Float)
+
+    private val presses = mutableMapOf<Int, Press>()
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            delegatedTarget = null
-            if (super.dispatchTouchEvent(event)) {
-                return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                cancelPresses(event)
+                return press(event)
             }
-
-            val target = findNearestKey(event.x, event.y) ?: return false
-            delegatedTarget = target
-            val handled = dispatchToTarget(target, event)
-            if (!handled) {
-                delegatedTarget = null
+            MotionEvent.ACTION_POINTER_DOWN -> press(event)
+            MotionEvent.ACTION_MOVE -> for (index in 0 until event.pointerCount) {
+                presses[event.getPointerId(index)]?.let { send(it, event, index, MotionEvent.ACTION_MOVE) }
             }
-            return handled
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val canceled = event.flags and MotionEvent.FLAG_CANCELED != 0
+                presses.remove(event.getPointerId(event.actionIndex))?.let {
+                    send(it, event, event.actionIndex, if (canceled) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> cancelPresses(event)
         }
+        return true
+    }
 
-        val target = delegatedTarget
-        if (target == null) {
-            return super.dispatchTouchEvent(event)
-        }
+    private fun press(event: MotionEvent): Boolean {
+        val index = event.actionIndex
+        val key = findNearestKey(event.getX(index), event.getY(index)) ?: return false
+        val origin = Rect(0, 0, key.width, key.height).also { offsetDescendantRectToMyCoords(key, it) }
+        val press = Press(key, event.eventTime, origin.left.toFloat(), origin.top.toFloat())
+        presses[event.getPointerId(index)] = press
+        return send(press, event, index, MotionEvent.ACTION_DOWN)
+    }
 
-        val handled = dispatchToTarget(target, event)
-        if (event.actionMasked == MotionEvent.ACTION_UP ||
-            event.actionMasked == MotionEvent.ACTION_CANCEL
-        ) {
-            delegatedTarget = null
+    private fun cancelPresses(event: MotionEvent) {
+        val held = presses.values.toList()
+        presses.clear()
+        held.forEach { send(it, event, 0, MotionEvent.ACTION_CANCEL) }
+    }
+
+    /** The key may already be off screen if typing redrew the rows. It still finishes its own tap. */
+    private fun send(press: Press, event: MotionEvent, index: Int, action: Int): Boolean {
+        val x = event.getX(index)
+        val y = event.getY(index)
+        val screenX = event.rawX - event.x
+        val screenY = event.rawY - event.y
+        val single = MotionEvent.obtain(
+            press.downTime, event.eventTime, action, x + screenX, y + screenY, event.metaState
+        )
+        single.offsetLocation(-screenX - press.keyX, -screenY - press.keyY)
+        return try {
+            press.key.dispatchTouchEvent(single)
+        } finally {
+            single.recycle()
         }
-        return handled
     }
 
     private fun findNearestKey(x: Float, y: Float): View? {
@@ -109,21 +133,6 @@ class NearestKeyLayout @JvmOverloads constructor(
                 is Button,
                 is ImageButton -> output.add(child)
             }
-        }
-    }
-
-    private fun dispatchToTarget(target: View, source: MotionEvent): Boolean {
-        getLocationOnScreen(containerScreenLocation)
-        target.getLocationOnScreen(targetScreenLocation)
-        val forwarded = MotionEvent.obtain(source)
-        forwarded.offsetLocation(
-            (containerScreenLocation[0] - targetScreenLocation[0]).toFloat(),
-            (containerScreenLocation[1] - targetScreenLocation[1]).toFloat()
-        )
-        return try {
-            target.dispatchTouchEvent(forwarded)
-        } finally {
-            forwarded.recycle()
         }
     }
 }

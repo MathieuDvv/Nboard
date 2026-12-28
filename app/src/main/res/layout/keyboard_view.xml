@@ -14,6 +14,10 @@
 
     <com.nboard.ime.KeyboardBody
         android:id="@+id/keyboardBody"
+        android:layout_marginStart="-8dp"
+        android:layout_marginEnd="-8dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="bottom"
@@ -478,11 +482,15 @@
 
         <FrameLayout
             android:id="@+id/keyRowsContainer"
+            android:layout_marginStart="-8dp"
+            android:layout_marginEnd="-8dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
             <com.nboard.ime.NearestKeyLayout
                 android:id="@+id/keyRowsStack"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">

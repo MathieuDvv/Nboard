@@ -34,6 +34,13 @@ internal fun NboardImeService.bindPressAction(view: View, onTap: () -> Unit) {
     configureKeyTouch(view, repeatOnHold = false, longPressAction = null, tapOnDown = false, onTap = onTap)
 }
 
+/** Types the key that is still held before the next one starts, so letters keep the order they were pressed in. */
+private fun NboardImeService.finishHeldKey(next: () -> Unit) {
+    val previous = releaseHeldKey
+    releaseHeldKey = next
+    previous?.invoke()
+}
+
 internal fun NboardImeService.configureSpacebarTouch() {
     var lastRawX = 0f
     var downRawX = 0f
@@ -50,6 +57,26 @@ internal fun NboardImeService.configureSpacebarTouch() {
         performKeyHaptic(spaceButton)
         showLanguageProfilePopup(spaceButton)
     }
+    var pressed = false
+    val release = {
+        if (pressed) {
+            pressed = false
+            spaceButton.isPressed = false
+            spaceButton.alpha = baseAlpha
+            spaceButton.animate().cancel()
+            spaceButton.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(KEY_RELEASE_ANIM_MS)
+                .start()
+            spaceButton.removeCallbacks(chooseProfile)
+            if (choosingProfile) {
+                commitSelectedSwipePopup()
+            } else if (!movedCursor) {
+                handleSpaceTap()
+            }
+        }
+    }
     val stepPx = dp(SPACEBAR_CURSOR_STEP_DP).toFloat()
     val deadzonePx = dp(SPACEBAR_CURSOR_DEADZONE_DP).toFloat()
 
@@ -60,6 +87,8 @@ internal fun NboardImeService.configureSpacebarTouch() {
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                finishHeldKey(release)
+                pressed = true
                 cursorDragEnabled = !isAiPromptInputActive() && !isEmojiSearchInputActive() && !isClipboardOpen
                 cursorModeActive = false
                 lastRawX = event.rawX
@@ -86,6 +115,7 @@ internal fun NboardImeService.configureSpacebarTouch() {
             }
 
             MotionEvent.ACTION_MOVE -> {
+                if (!pressed) return@setOnTouchListener true
                 if (choosingProfile) {
                     // Over the space bar itself the current profile stays selected.
                     val session = activeSwipePopupSession
@@ -128,25 +158,13 @@ internal fun NboardImeService.configureSpacebarTouch() {
             }
 
             MotionEvent.ACTION_UP -> {
-                touchedView.isPressed = false
-                touchedView.alpha = baseAlpha
-                touchedView.animate().cancel()
-                touchedView.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(KEY_RELEASE_ANIM_MS)
-                    .start()
-
-                touchedView.removeCallbacks(chooseProfile)
-                if (choosingProfile) {
-                    commitSelectedSwipePopup()
-                } else if (!movedCursor) {
-                    handleSpaceTap()
-                }
+                release()
                 true
             }
 
             MotionEvent.ACTION_CANCEL -> {
+                if (!pressed) return@setOnTouchListener true
+                pressed = false
                 touchedView.removeCallbacks(chooseProfile)
                 if (choosingProfile) dismissActivePopup()
                 touchedView.isPressed = false
@@ -222,6 +240,47 @@ internal fun NboardImeService.configureKeyTouch(
     var repeatRunnable: Runnable? = null
     var longPressRunnable: Runnable? = null
     var swipeActiveForThisPointer = false
+    var pressed = false
+
+    fun finishTap() {
+        if (swipeActiveForThisPointer && !longPressTriggered && activeSwipeTypingSession?.ownerView === view) {
+            swipeActiveForThisPointer = false
+            updateSwipeTyping(currentRawX, currentRawY)
+            if (finishSwipeTypingAndCommit()) return
+        }
+        if (longPressTriggered) {
+            onLongPressEnd?.invoke()
+            if (activeVariantSession != null) {
+                commitSelectedVariant()
+                return
+            }
+            if (activeSwipePopupSession != null) {
+                commitSelectedSwipePopup()
+                return
+            }
+        }
+        if (!repeatOnHold && !tapOnDown && !longPressTriggered) onTap()
+    }
+
+    // Runs when the finger lifts, or as soon as another key goes down.
+    val release = {
+        if (pressed) {
+            pressed = false
+            view.isPressed = false
+            view.alpha = baseAlpha
+            view.animate().cancel()
+            view.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(KEY_RELEASE_ANIM_MS)
+                .start()
+            repeatRunnable?.let { view.removeCallbacks(it) }
+            repeatRunnable = null
+            longPressRunnable?.let { view.removeCallbacks(it) }
+            longPressRunnable = null
+            finishTap()
+        }
+    }
 
     view.setOnTouchListener { touchedView, event ->
         if (!touchedView.isEnabled) {
@@ -230,6 +289,8 @@ internal fun NboardImeService.configureKeyTouch(
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                finishHeldKey(release)
+                pressed = true
                 currentRawX = event.rawX
                 currentRawY = event.rawY
                 longPressStartX = event.rawX
@@ -281,6 +342,7 @@ internal fun NboardImeService.configureKeyTouch(
             }
 
             MotionEvent.ACTION_MOVE -> {
+                if (!pressed) return@setOnTouchListener true
                 currentRawX = event.rawX
                 currentRawY = event.rawY
                 if (swipeActiveForThisPointer && activeSwipeTypingSession?.ownerView === touchedView) {
@@ -307,47 +369,15 @@ internal fun NboardImeService.configureKeyTouch(
             }
 
             MotionEvent.ACTION_UP -> {
-                touchedView.isPressed = false
-                touchedView.alpha = baseAlpha
-                touchedView.animate().cancel()
-                touchedView.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(KEY_RELEASE_ANIM_MS)
-                    .start()
-
-                repeatRunnable?.let { touchedView.removeCallbacks(it) }
-                repeatRunnable = null
-                longPressRunnable?.let { touchedView.removeCallbacks(it) }
-                longPressRunnable = null
-
-                if (swipeActiveForThisPointer && !longPressTriggered && activeSwipeTypingSession?.ownerView === touchedView) {
-                    swipeActiveForThisPointer = false
-                    updateSwipeTyping(event.rawX, event.rawY)
-                    if (finishSwipeTypingAndCommit()) {
-                        return@setOnTouchListener true
-                    }
-                }
-
-                if (longPressTriggered) {
-                    onLongPressEnd?.invoke()
-                    if (activeVariantSession != null) {
-                        commitSelectedVariant()
-                        return@setOnTouchListener true
-                    }
-                    if (activeSwipePopupSession != null) {
-                        commitSelectedSwipePopup()
-                        return@setOnTouchListener true
-                    }
-                }
-
-                if (!repeatOnHold && !tapOnDown && !longPressTriggered) {
-                    onTap()
-                }
+                currentRawX = event.rawX
+                currentRawY = event.rawY
+                release()
                 true
             }
 
             MotionEvent.ACTION_CANCEL -> {
+                if (!pressed) return@setOnTouchListener true
+                pressed = false
                 touchedView.isPressed = false
                 touchedView.alpha = baseAlpha
                 touchedView.animate().cancel()

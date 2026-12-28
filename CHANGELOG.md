@@ -17,6 +17,8 @@ All notable changes to this project are documented in this file.
 - Select an offline dictionary per profile. Arabic, German, Italian, Portuguese, Russian and Spanish join the built-in English and French options.
 - Hold the space bar and slide up to choose a profile. Swiping sideways still moves the cursor.
 - A compact frequency model suggests completions and ranks one-edit repairs, including transposed letters.
+- Fix fast typing with two thumbs. Letters no longer swap, disappear or turn into symbols when taps overlap, including taps between keys.
+- Taps at the screen edge now reach the outer keys.
 - Overlapping taps no longer feed two different fingers into one swipe. Correction skips selections and the middle of a word.
 
 ### Keyboard and clipboard

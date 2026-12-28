@@ -203,6 +203,7 @@ class NboardImeService : InputMethodService() {
 
     internal var activePopupWindow: PopupWindow? = null
     private var messageWindow: PopupWindow? = null
+    internal var releaseHeldKey: (() -> Unit)? = null
     internal var activeVariantSession: VariantSelectionSession? = null
     internal var activeSwipePopupSession: SwipePopupSession? = null
     internal var pendingAutoCorrection: AutoCorrectionUndo? = null

@@ -1,34 +1,50 @@
-# Nboard · New Year update
+# Nboard v1.6.0 - New Year 2027
 
-## [1.6.0] New Year 2027
+Happy New Year! This update makes fast typing far more reliable, adds stickers and GIFs, and brings autocorrect to six more languages.
 
-### Settings and AI
-- Keep the rounded settings groups and show quick profiles under their label. Open Typing, Appearance or AI tools for detailed controls.
-- Choose built-in, community and imported layouts from one list, and typing languages from another. Each row shows whether it is active, installed or available to download.
-- Keep up to six quick profiles instead of two. Each can use a downloaded language.
-- View the words Nboard learned from your typing. Forget one, or clear them all.
-- Links and pages use right-facing chevrons.
-- Connect with OpenAI through browser sign-in. Choose a provider and use checked model pills for Gemini, Claude and DeepSeek.
+## Typing
 
-### Typing
-- Download and activate six community layouts in Settings. Spanish QWERTY includes ñ.
-- Select an offline dictionary per profile. Arabic, German, Italian, Portuguese, Russian and Spanish join the built-in English and French options.
-- Hold the space bar and slide up to choose a profile. Swiping sideways still moves the cursor.
-- A compact frequency model suggests completions and ranks one-edit repairs, including transposed letters.
-- Overlapping taps no longer feed two different fingers into one swipe. Correction skips selections and the middle of a word.
+- **Fast typing fixed**: letters no longer swap, disappear or turn into symbols when you type with two thumbs. Taps between keys and at the screen edge now count.
+- **Better corrections**: Nboard repairs swapped letters and suggests completions with a small offline word model.
+- **Learned words**: see what the keyboard learned from you, forget a word, or clear them all.
 
-### Keyboard and clipboard
-- Keep the same overall keyboard height during clipboard, emoji, search, number and AI mode changes. The clipboard now scrolls.
-- Browse emoji in a scrolling grid with recents first. Search by French or English name, offline and with or without accents.
-- Send 609 animated emoji from Google as stickers, with no key. Search them offline in French or English.
-- Browse and search GIFs and more stickers from KLIPY with a free key. The GIF and sticker tabs are hidden in private and password fields.
-- Show the keyboard's messages inside the keyboard. Android 13 and later hid them when notifications were off.
-- Fix emoji search, which hid the keys and could type into the app instead of the search box.
-- Preview and paste up to four recent images in compatible editors. Sensitive clips are excluded.
-- Show inline password-manager suggestions on Android 11+ and exclude password fields from word learning.
-- Fix the Android 9 settings crash caused by loading a text-color selector as a drawable.
+## Languages and layouts
 
-### Platform
-- Target Android 16 (API 36), retain Android 8 (API 26) support and update Gradle, Kotlin and AndroidX.
-- Add Gemini 3.8 Flash, Claude Sonnet 5.6, Haiku 5.5 and Opus 5.6 while keeping previously saved choices.
-- Use the Gemini API key header and the OpenAI completion-token parameter for OpenAI requests. Compatible providers retain their existing token parameter where appropriate.
+- **Six more dictionaries**: Arabic, German, Italian, Portuguese, Russian and Spanish, downloaded once and then offline.
+- **Layouts in the app**: Spanish QWERTY with ñ is built in. Download Arabic, German QWERTZ, Hindi, Japanese Romaji, Chinese Pinyin or Russian from Settings.
+- **Up to six profiles**: hold the space bar and slide up to switch. Swiping sideways still moves the cursor.
+
+## Emoji, stickers and GIFs
+
+- **New emoji grid** with recents first, and offline search in French and English.
+- **609 animated emoji stickers** from Google, with no key needed.
+- **GIFs and more stickers** from KLIPY. These need a free key, added in Settings → Typing.
+
+## Clipboard, passwords and AI
+
+- The keyboard keeps the same height when you open the clipboard, emoji, numbers or AI.
+- Preview and paste up to four recent images.
+- Password manager suggestions appear above the keys on Android 11 and later.
+- Connect with ChatGPT in your browser, or choose newer Gemini and Claude models.
+- Keyboard messages, such as AI and paste errors, now show on Android 13 and later.
+
+## Issues
+
+- [#4](https://github.com/MathieuDvv/Nboard/issues/4) - Crash when opening Nboard on Android 9. The cause in the report is fixed. Please confirm if you have an Android 9 phone.
+- [#8](https://github.com/MathieuDvv/Nboard/issues/8) - Italian autocorrect
+- [#12](https://github.com/MathieuDvv/Nboard/issues/12) - Arabic layout and dictionary
+- [#16](https://github.com/MathieuDvv/Nboard/issues/16) - Spanish layout with ñ
+- [#18](https://github.com/MathieuDvv/Nboard/issues/18) - German layout, now in the app with a dictionary
+- [#19](https://github.com/MathieuDvv/Nboard/issues/19) - Mistakes when typing fast
+- [#10](https://github.com/MathieuDvv/Nboard/issues/10) - Switching languages from the space bar. Keyboard size is not included.
+
+## Install
+
+- **From 1.5.1**: install the APK over your current version. Your settings stay.
+- **From 1.4.1 or older**: uninstall Nboard first. Those versions used a different signing key.
+
+Requires Android 8.0 or later. Typing works offline. AI, GIFs, stickers and downloads need internet.
+
+## Privacy
+
+Stickers load from Google and GIFs from KLIPY, only when you open those tabs. Sticker search stays on your phone. KLIPY receives what you search there. Both tabs are hidden in password fields.
