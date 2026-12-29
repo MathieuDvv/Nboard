@@ -1,0 +1,96 @@
+:root {
+  color-scheme: light;
+  --yellow: #ffbd0a;
+  --ink: #111;
+  --grey: #6b6b6b;
+  --serif: "Noto Serif", Georgia, serif;
+  --edge: max(24px, calc((100% - 1078px) / 2));
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { background: #fff; color: var(--ink); font: 16px/1.5 Inter, system-ui, sans-serif; letter-spacing: .03em; }
+a { color: inherit; }
+svg { display: block; width: 24px; height: 24px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; padding: 30px 40px 0 32px; }
+.logo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--yellow); }
+.logo svg { width: 22px; }
+nav { display: flex; align-items: center; gap: 38px; font-size: 14px; }
+nav a { text-decoration: none; padding: 8px 0; }
+nav a:not(.version):hover, .faq a { text-decoration: underline; text-underline-offset: 4px; }
+.version { background: var(--yellow); border-radius: 99px; padding: 8px 20px; }
+
+h1, h2, .side, .card p { font-family: var(--serif); font-stretch: 75%; font-weight: 300; letter-spacing: .04em; }
+h1, h2 { font-size: 36px; line-height: 1.33; text-wrap: balance; }
+
+/* Fills the first screen, so the screenshots start below it. 74px is the header. */
+.hero { display: grid; align-content: center; min-height: calc(100vh - 74px); grid-template: "left pill right" / 1fr min(470px, 100%) 1fr; align-items: center; padding: clamp(24px, 7vh, 110px) 24px 0; }
+.pill { grid-area: pill; display: flex; flex-direction: column; align-items: center; justify-content: center; height: clamp(640px, calc(100vh - 190px), 850px); padding: 0 34px 50px; border-radius: 235px; background: var(--yellow); text-align: center; }
+.btn { display: grid; place-items: center; width: 131px; height: 70px; border: 0; border-radius: 99px; background: #fff; color: var(--ink); cursor: pointer; transition: transform .15s; }
+.btn:active { transform: scale(.95); }
+.btn svg { width: 28px; height: 28px; }
+h1 + .btn { margin: 72px 0 17px; }
+.side { list-style: none; padding: 0; text-align: center; color: var(--grey); font-size: 22px; line-height: 42px; }
+.left { grid-area: left; }
+.right { grid-area: right; }
+
+.keyboards { display: flex; justify-content: center; gap: 113px; overflow: hidden; padding: 85px 0 145px; scroll-margin-top: 10vh; }
+.keyboards img { flex: none; width: 412px; height: auto; border-radius: 16px; }
+
+.yellow { background: var(--yellow); padding: 80px 0 40px; }
+.wrap { padding-inline: var(--edge); }
+.faq { margin-top: 38px; border-radius: 20px; background: #fff; overflow: hidden; }
+details + details { border-top: 1px solid var(--yellow); }
+summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 75px; padding: 12px 24px 12px 20px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:focus-visible { outline-offset: -4px; border-radius: 18px; }
+summary svg { flex: none; width: 20px; height: 20px; transition: transform .2s; }
+[open] summary svg { transform: rotate(180deg); }
+.faq p { max-width: 68ch; padding: 0 20px 26px; line-height: 1.65; letter-spacing: .01em; }
+
+.talk-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 105px; }
+.small { flex: none; width: 85px; height: 47px; }
+.small svg { width: 24px; }
+.cards { display: flex; gap: 59px; overflow-x: auto; margin-top: 52px; padding: 4px var(--edge); scroll-padding-inline: var(--edge); scroll-snap-type: x mandatory; scrollbar-width: none; }
+.cards::-webkit-scrollbar { display: none; }
+.card { flex: none; display: flex; flex-direction: column; justify-content: space-between; width: 466px; height: 367px; padding: 40px; border-radius: 40px; background: #fff; text-decoration: none; scroll-snap-align: start; }
+.card p { font-size: 34px; line-height: 1.35; text-wrap: balance; }
+.card:hover p { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.card span { font-size: 14px; }
+.card b { font-weight: 600; }
+
+footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 118px; font-size: 13px; }
+footer span { margin-right: auto; font: 400 16px var(--serif); font-stretch: 75%; }
+footer a { padding: 8px 20px; border-radius: 99px; background: #fff; text-decoration: none; }
+footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 960px) {
+  .hero { grid-template: "pill pill" "left right" / 1fr 1fr; row-gap: 40px; }
+  .pill { width: min(470px, 100%); justify-self: center; }
+  /* Swipe through the screenshots, typing first. */
+  .keyboards { justify-content: flex-start; gap: 24px; overflow-x: auto; padding: 64px 24px 88px; scroll-snap-type: x mandatory; scroll-padding-inline: 24px; scrollbar-width: none; }
+  .keyboards::-webkit-scrollbar { display: none; }
+  .keyboards img { width: min(412px, 84vw); scroll-snap-align: start; }
+  .keyboards .main { order: -1; }
+}
+@media (max-width: 600px) {
+  .top { padding: 20px 20px 0; }
+  nav { gap: 18px; font-size: 13px; letter-spacing: .01em; }
+  .version { padding: 8px 14px; }
+  h1, h2 { font-size: 29px; }
+  .pill { height: clamp(560px, calc(100vh - 130px), 720px); padding: 0 26px 30px; }
+  h1 + .btn { margin-top: 52px; }
+  .side { font-size: 18px; line-height: 34px; }
+  .yellow { padding-top: 60px; }
+  .talk-head { margin-top: 72px; }
+  .cards { gap: 20px; margin-top: 32px; }
+  .card { width: min(310px, 82vw); height: 290px; padding: 28px; border-radius: 32px; }
+  .card p { font-size: 26px; }
+  footer { gap: 12px; margin-top: 72px; }
+  footer span { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; }
+}

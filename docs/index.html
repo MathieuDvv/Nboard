@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nboard, a Nothing-style keyboard for Android</title>
+<meta name="description" content="A free, open-source Android keyboard in Nothing style, with offline autocorrect, community layouts and optional AI tools.">
+<meta property="og:title" content="Nboard">
+<meta property="og:description" content="A free, open-source Android keyboard in Nothing style.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mathieudvv.github.io/Nboard/">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="site/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&family=Noto+Serif:wdth,wght@62.5..100,300..400&display=swap">
+<link rel="stylesheet" href="site/style.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="logo" href="./" aria-label="Nboard home"><svg><use href="site/icons.svg#spark"/></svg></a>
+  <nav aria-label="Main">
+    <a href="https://nothing.community/d/52926-nboard-custom-android-keyboard-inspired-by-nothing-aesthetic">Community</a>
+    <a href="https://github.com/MathieuDvv/Nboard">Source code</a>
+    <a class="version" id="version" href="https://github.com/MathieuDvv/Nboard/releases/latest">v1.6.0</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="pill">
+      <h1>Finally a keyboard in Nothing style, free from the clutter and easy to install.</h1>
+      <a class="btn" id="apk" href="https://github.com/MathieuDvv/Nboard/releases/download/v1.6.0/NBoard-v1.6.0-release.apk" aria-label="Download the Nboard APK" title="Download the APK"><svg><use href="site/icons.svg#download"/></svg></a>
+      <a class="btn" href="#keyboards" aria-label="See the keyboard" title="See the keyboard"><svg><use href="site/icons.svg#down"/></svg></a>
+    </div>
+    <ul class="side left">
+      <li>Emoji picker</li>
+      <li>Autocorrect</li>
+      <li>Community layouts</li>
+    </ul>
+    <ul class="side right">
+      <li>Summarize this</li>
+      <li>Fix grammar</li>
+      <li>Expand</li>
+    </ul>
+  </section>
+
+  <section class="keyboards" id="keyboards" aria-label="Screenshots">
+    <img src="site/emoji.webp" width="1080" height="796" loading="lazy" alt="Emoji grid with a search box and tabs for GIFs and stickers">
+    <img class="main" src="site/typing.webp" width="1080" height="796" loading="lazy" alt="AZERTY keyboard suggesting année, années and anniversaire">
+    <img src="site/stickers.webp" width="1080" height="796" loading="lazy" alt="Animated emoji stickers with a search box">
+  </section>
+
+  <div class="yellow">
+    <section class="wrap">
+      <h2>Usual questions</h2>
+      <div class="faq">
+        <details>
+          <summary>Is Nboard free and open source?<svg><use href="site/icons.svg#chevron"/></svg></summary>
+          <p>Yes. Nboard costs nothing, has no tracking, and its code is on <a href="https://github.com/MathieuDvv/Nboard">GitHub</a> under the AGPL-3.0 license.</p>
+        </details>
+        <details>
+          <summary>Which Android versions are supported?<svg><use href="site/icons.svg#chevron"/></svg></summary>
+          <p>Android 8.0 and later, not only on Nothing phones. Password manager suggestions above the keys need Android 11.</p>
+        </details>
+        <details>
+          <summary>Is install really easy?<svg><use href="site/icons.svg#chevron"/></svg></summary>
+          <p>Download the APK, open it and allow the install if Android asks. Then turn on Nboard in your keyboard settings and select it. If you have version 1.4.1 or older, uninstall it first.</p>
+        </details>
+        <details>
+          <summary>Do core typing features work offline?<svg><use href="site/icons.svg#chevron"/></svg></summary>
+          <p>Yes. Autocorrect, predictions and emoji search run on your phone. You need a connection for AI tools, GIFs, stickers, and to download extra languages or layouts.</p>
+        </details>
+      </div>
+    </section>
+
+    <section aria-labelledby="talk">
+      <div class="wrap talk-head">
+        <h2 id="talk">They talked about it</h2>
+        <button class="btn small" id="next" aria-label="Show the next mentions"><svg><use href="site/icons.svg#right"/></svg></button>
+      </div>
+      <div class="cards" id="cards" tabindex="0" role="group" aria-labelledby="talk">
+        <a class="card" href="https://x.com/AliFakhruddin13/status/2022718571286339905">
+          <p>“A brilliant addition to the @nothing family.”</p>
+          <span><b>Ali Fakhruddin</b> on X</span>
+        </a>
+        <a class="card" href="https://x.com/kustom_ai/status/2022702259717415360">
+          <p>Picked as a Community Highlight</p>
+          <span><b>Daniel</b> on X</span>
+        </a>
+        <a class="card" href="https://x.com/Teknovist/status/2022966135956873578">
+          <p>Shared with the Nothing Türkiye Forum</p>
+          <span><b>Dr. Android</b> on X</span>
+        </a>
+        <a class="card" href="https://www.youtube.com/watch?v=WkLEtev79xg&amp;t=16s">
+          <p>Nothing’s Best Apps Aren’t From Nothing</p>
+          <span><b>Rubens Nook</b> on YouTube</span>
+        </a>
+        <a class="card" href="https://nothingtec.com/en/2026/02/16/nboard-teclado-comunidad-nothing/">
+          <p>A full article on the design, the AI tools and the clipboard</p>
+          <span><b>NothingTec</b></span>
+        </a>
+        <a class="card" href="https://nothing.community/d/52926-nboard-custom-android-keyboard-inspired-by-nothing-aesthetic">
+          <p>The thread where it all started</p>
+          <span><b>Nothing Community</b></span>
+        </a>
+      </div>
+    </section>
+
+    <footer class="wrap">
+      <span>© 2026 Nboard</span>
+      <a href="https://github.com/MathieuDvv">@MathieuDvv</a>
+      <a href="https://x.com/dotSlimy">@dotSlimy</a>
+    </footer>
+  </div>
+</main>
+
+<script src="site/main.js"></script>
+</body>
+</html>
